@@ -32,20 +32,40 @@ async function loadSongs(): Promise<SongRecord[]> {
     return songCache.rows;
   }
 
-  const rows = await prisma.chunithmSong.findMany({
+  const songs = await prisma.chunithmSong.findMany({
     select: {
       id: true,
       title: true,
       artist: true,
       genre: true,
-      const: true,
-      difficulty: true,
       chunirec_id: true,
-      notes: true,
-      unknown: true,
       search_terms: true,
+      diffs: {
+        select: {
+          id: true,
+          const: true,
+          difficulty: true,
+          notes: true,
+          unknown: true,
+        },
+      },
     },
   });
+
+  const rows: SongRecord[] = songs.flatMap((song) =>
+    song.diffs.map((diff) => ({
+      id: diff.id,
+      title: song.title,
+      artist: song.artist,
+      genre: song.genre,
+      const: diff.const,
+      difficulty: diff.difficulty,
+      chunirec_id: song.chunirec_id,
+      notes: diff.notes,
+      unknown: diff.unknown,
+      search_terms: song.search_terms,
+    })),
+  );
 
   songCache = { rows, loadedAt: Date.now() };
   return rows;

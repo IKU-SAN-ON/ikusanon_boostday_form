@@ -1,9 +1,20 @@
-import type { ChunithmSong } from "@/lib/definitions";
+import type { ChunithmSong, ChunithmSongDifficulty } from "@/lib/definitions";
 import { prisma } from "@/lib/prisma";
 import { buildSearchText } from "@/utils/buildSearchText";
+import { invalidateSongCache } from "./getsong";
+
+type IncomingDiff = {
+  const: number;
+  difficulty: ChunithmSongDifficulty;
+  notes: number;
+  unknown: boolean;
+};
 
 /**
- * Upserts a list of Chunithm songs into the database. It will create new songs, update existing ones, and delete songs that are no longer present in the incoming data.
+ * Upserts a list of Chunithm songs into the database. Song-level metadata is
+ * stored once per `chunirec_id`, chart-level data (difficulty, const, notes,
+ * unknown) in `chunithmSongDiff`. Songs/charts that are no longer present in
+ * the incoming data are deleted.
  * @param incomingSongs - An array of ChunithmSong objects to be upserted.
  * @returns A promise that resolves when the operation is complete.
  * @throws Will throw an error if the database operation fails.
@@ -17,111 +28,199 @@ export async function upsertChuSongs(
         id: true,
         title: true,
         artist: true,
-        difficulty: true,
-        notes: true,
-        const: true,
+        genre: true,
+        img_name: true,
         chunirec_id: true,
-        unknown: true,
+        search_terms: true,
+        diffs: {
+          select: {
+            id: true,
+            const: true,
+            difficulty: true,
+            notes: true,
+            unknown: true,
+          },
+        },
       },
     });
 
     const existingSongMap = new Map(
-      existingSongs.map((song) => [
-        `${song.chunirec_id}-${song.difficulty}`,
-        song,
-      ]),
+      existingSongs.map((song) => [song.chunirec_id, song]),
     );
 
-    const incomingKeys = new Set(
-      incomingSongs.map(
-        (incomingSong) => `${incomingSong.chunirec_id}-${incomingSong.diff}`,
-      ),
-    );
-    const toCreate: ChunithmSong[] = [];
-    const toUpdate: {
-      id: number;
-      data: Partial<ChunithmSong>;
-      newSearchTerms: string;
+    // Group incoming chart rows by song.
+    const incomingBySong = new Map<string, ChunithmSong[]>();
+    for (const song of incomingSongs) {
+      const group = incomingBySong.get(song.chunirec_id);
+      if (group) group.push(song);
+      else incomingBySong.set(song.chunirec_id, [song]);
+    }
+
+    const toCreate: {
+      chunirec_id: string;
+      title: string;
+      artist: string;
+      genre: string;
+      img_name: string;
+      search_terms: string;
+      diffs: IncomingDiff[];
     }[] = [];
+    const toUpdateSongs: {
+      id: number;
+      data: {
+        title: string;
+        artist: string;
+        genre: string;
+        img_name: string;
+        search_terms: string;
+      };
+    }[] = [];
+    const toCreateDiffs: (IncomingDiff & { songId: number })[] = [];
+    const toUpdateDiffs: {
+      id: number;
+      data: { const: number; notes: number; unknown: boolean };
+    }[] = [];
+    const toDeleteDiffs: number[] = [];
 
-    for (const incomingSong of incomingSongs) {
-      const key = `${incomingSong.chunirec_id}-${incomingSong.diff}`;
+    for (const [chunirecId, songs] of incomingBySong) {
+      const first = songs[0];
+      const songMetadata = {
+        title: first.title,
+        artist: first.artist,
+        genre: first.genre,
+        img_name: first.img,
+        search_terms: buildSearchText(first),
+      };
 
-      const existingSong = existingSongMap.get(key);
+      const incomingDiffs = new Map<ChunithmSongDifficulty, IncomingDiff>();
+      for (const song of songs) {
+        incomingDiffs.set(song.diff, {
+          const: song.const,
+          difficulty: song.diff,
+          notes: song.notes,
+          unknown: song.unknown,
+        });
+      }
 
+      const existingSong = existingSongMap.get(chunirecId);
       if (!existingSong) {
-        // DNE, so will create
-        toCreate.push(incomingSong);
-      } else {
-        // check if key fields changed
-        const isChanged =
-          existingSong.const !== incomingSong.const ||
-          existingSong.title !== incomingSong.title ||
-          existingSong.unknown !== incomingSong.unknown ||
-          existingSong.artist !== incomingSong.artist ||
-          existingSong.notes !== incomingSong.notes;
+        toCreate.push({
+          chunirec_id: chunirecId,
+          ...songMetadata,
+          diffs: [...incomingDiffs.values()],
+        });
+        continue;
+      }
 
-        if (isChanged) {
-          toUpdate.push({
-            id: existingSong.id,
+      const isSongChanged =
+        existingSong.title !== songMetadata.title ||
+        existingSong.artist !== songMetadata.artist ||
+        existingSong.genre !== songMetadata.genre ||
+        existingSong.img_name !== songMetadata.img_name ||
+        existingSong.search_terms !== songMetadata.search_terms;
+
+      if (isSongChanged) {
+        toUpdateSongs.push({ id: existingSong.id, data: songMetadata });
+      }
+
+      const existingDiffs = new Map(
+        existingSong.diffs.map((diff) => [diff.difficulty, diff]),
+      );
+
+      for (const diff of incomingDiffs.values()) {
+        const existingDiff = existingDiffs.get(diff.difficulty);
+        if (!existingDiff) {
+          toCreateDiffs.push({ songId: existingSong.id, ...diff });
+        } else if (
+          existingDiff.const !== diff.const ||
+          existingDiff.notes !== diff.notes ||
+          existingDiff.unknown !== diff.unknown
+        ) {
+          toUpdateDiffs.push({
+            id: existingDiff.id,
             data: {
-              title: incomingSong.title,
-              artist: incomingSong.artist,
-              const: incomingSong.const,
-              notes: incomingSong.notes,
-              unknown: incomingSong.unknown,
+              const: diff.const,
+              notes: diff.notes,
+              unknown: diff.unknown,
             },
-            newSearchTerms: buildSearchText(incomingSong),
           });
+        }
+      }
+
+      for (const [difficulty, existingDiff] of existingDiffs) {
+        if (!incomingDiffs.has(difficulty)) {
+          toDeleteDiffs.push(existingDiff.id);
         }
       }
     }
 
-    // find songs that exist in the database but not in the incoming data
-    const toDelete = existingSongs
-      .filter(
-        (existingSong) =>
-          !incomingKeys.has(
-            `${existingSong.chunirec_id}-${existingSong.difficulty}`,
-          ),
-      )
+    // Songs that exist in the database but not in the incoming data.
+    const toDeleteSongs = existingSongs
+      .filter((song) => !incomingBySong.has(song.chunirec_id))
       .map((song) => song.id);
 
     // Perform the database operations in a transaction
     await prisma.$transaction(
-      async (prisma) => {
-        // Create new songs
+      async (tx) => {
+        if (toDeleteSongs.length > 0) {
+          await tx.chunithmSong.deleteMany({
+            where: { id: { in: toDeleteSongs } },
+          });
+        }
+
+        for (const update of toUpdateSongs) {
+          await tx.chunithmSong.update({
+            where: { id: update.id },
+            data: update.data,
+          });
+        }
+
         if (toCreate.length > 0) {
-          await prisma.chunithmSong.createMany({
+          const createdSongs = await tx.chunithmSong.createManyAndReturn({
             data: toCreate.map((song) => ({
+              chunirec_id: song.chunirec_id,
               title: song.title,
               artist: song.artist,
               genre: song.genre,
-              const: song.const,
-              difficulty: song.diff,
-              notes: song.notes,
-              unknown: song.unknown,
-              chunirec_id: song.chunirec_id,
-              search_terms: buildSearchText(song),
+              img_name: song.img_name,
+              search_terms: song.search_terms,
             })),
+            select: { id: true, chunirec_id: true },
           });
+
+          const createdIdByChunirec = new Map(
+            createdSongs.map((song) => [song.chunirec_id, song.id]),
+          );
+
+          const createdDiffs = toCreate.flatMap((song) => {
+            const songId = createdIdByChunirec.get(song.chunirec_id);
+            if (songId === undefined) {
+              throw new Error(
+                `Failed to create song "${song.chunirec_id}": id not returned`,
+              );
+            }
+            return song.diffs.map((diff) => ({ songId, ...diff }));
+          });
+
+          if (createdDiffs.length > 0) {
+            await tx.chunithmSongDiff.createMany({ data: createdDiffs });
+          }
         }
 
-        // Update existing songs
-        for (const update of toUpdate) {
-          await prisma.chunithmSong.update({
+        if (toCreateDiffs.length > 0) {
+          await tx.chunithmSongDiff.createMany({ data: toCreateDiffs });
+        }
+
+        for (const update of toUpdateDiffs) {
+          await tx.chunithmSongDiff.update({
             where: { id: update.id },
-            data: {
-              ...update.data,
-              search_terms: update.newSearchTerms,
-            },
+            data: update.data,
           });
         }
 
-        // Delete songs that are no longer present in the incoming data
-        if (toDelete.length > 0) {
-          await prisma.chunithmSong.deleteMany({
-            where: { id: { in: toDelete } },
+        if (toDeleteDiffs.length > 0) {
+          await tx.chunithmSongDiff.deleteMany({
+            where: { id: { in: toDeleteDiffs } },
           });
         }
       },
@@ -130,6 +229,8 @@ export async function upsertChuSongs(
         timeout: 30000, // 30 seconds
       },
     );
+
+    invalidateSongCache();
   } catch (error) {
     console.error("Error in upsertChuSongs:", error);
     throw error;

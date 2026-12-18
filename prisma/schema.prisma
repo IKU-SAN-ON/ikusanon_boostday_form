@@ -46,10 +46,21 @@ model chunithmSong {
   title         String
   artist        String
   genre         String
+  img_name      String?  // The image file name, optional
+  chunirec_id   String              @unique
+  search_terms  String
+  diffs         chunithmSongDiff[]
+}
+
+model chunithmSongDiff {
+  id            Int                 @id @default(autoincrement())
+  songId        Int
+  song          chunithmSong        @relation(fields: [songId], references: [id], onDelete: Cascade)
   const         Float
   difficulty    chunithmDifficulty
-  chunirec_id   String
   notes         Int
   unknown       Boolean
-  search_terms  String
+
+  @@unique([songId, difficulty])
+  @@index([difficulty])
 }
