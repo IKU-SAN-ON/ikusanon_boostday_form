@@ -52,6 +52,13 @@ DISCORD_GUILD_ID=<Discord server ID>
 DISCORD_ADMIN_ROLE_IDS=<comma-separated Discord role IDs>
 ```
 
+The admin channel picker also calls the private bot API through the web server:
+
+```env
+BOT_API_URL=http://bot-api:8001
+BOT_API_KEY=<shared secret shared with bot-api>
+```
+
 Register this redirect URL in the Discord Developer Portal:
 
 ```text
@@ -89,6 +96,7 @@ docker compose up --build
 - `GET /input/[token]` — input page
 - `GET /login` — admin login with Discord OAuth
 - `GET /admin` — protected admin dashboard shell
+- `GET /team-courses/propose/[token]` — member team-course proposal pages
 
 ### API Endpoints
 
@@ -99,6 +107,10 @@ Public endpoints
 Internal endpoints
 
 - `GET|POST /api/auth/[...all]` — Better Auth endpoints (Discord OAuth and sessions)
+- `GET /api/admin/discord/channels` — admin-protected proxy to the private bot API
+- `GET /api/team-courses/available` — token-protected member course list
+- `GET|PUT /api/team-courses/[id]/proposal[/topic|/songs]` — token-protected proposals
+- `GET /api/team-courses/songs/search` — token-protected canonical song search
 - `POST /api/v1/internal/auth/tokengen` — generate token for a user (internal)
 - `GET /api/v1/internal/boostday/viewall?year=<yyyy>&month=<1-12>` — fetch all users' dates for a month (internal)
 - `GET /api/v1/internal/boostday/viewuser?userId=<id>&year=<yyyy>&month=<1-12>` — fetch one user’s dates (internal)

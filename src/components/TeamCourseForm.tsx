@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TeamCourseFormValues } from "@/app/admin/courses/form-types";
 import type { TeamCoursePhase } from "@/generated/prisma/client";
 import { adminApi } from "@/lib/adminApiClient";
+import type { DiscordChannelOption } from "@/services/discord/botApi";
 
 type Field = keyof TeamCourseFormValues;
 
@@ -84,6 +85,26 @@ export function TeamCourseForm({
   });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [channels, setChannels] = useState<DiscordChannelOption[] | null>(null);
+  const [channelError, setChannelError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    adminApi<DiscordChannelOption[]>("/api/admin/discord/channels")
+      .then((items) => {
+        if (active) setChannels(items);
+      })
+      .catch((caught) => {
+        if (active) {
+          setChannelError(
+            caught instanceof Error ? caught.message : "無法取得頻道列表。",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const editable = phase
     ? EDITABLE_BY_PHASE[phase]
@@ -160,21 +181,63 @@ export function TeamCourseForm({
             />
           </label>
 
-          <label className="form-control w-full">
-            <span className="label-text mb-1">公告頻道ID</span>
-            <input
-              className="input input-bordered w-full font-mono"
-              value={values.announcementChannelId}
-              required
-              disabled={!isEditable("announcementChannelId")}
-              onChange={(event) =>
-                setValues({
-                  ...values,
-                  announcementChannelId: event.target.value,
-                })
-              }
-            />
-          </label>
+          <div className="form-control w-full">
+            <span className="label-text mb-1">公告頻道</span>
+            {channels !== null ? (
+              <select
+                className="select select-bordered w-full"
+                value={values.announcementChannelId}
+                required
+                disabled={!isEditable("announcementChannelId")}
+                onChange={(event) =>
+                  setValues({
+                    ...values,
+                    announcementChannelId: event.target.value,
+                  })
+                }
+              >
+                <option value="">請選擇公告頻道</option>
+                {values.announcementChannelId &&
+                !channels.some(
+                  (channel) => channel.id === values.announcementChannelId,
+                ) ? (
+                  <option value={values.announcementChannelId}>
+                    目前頻道（{values.announcementChannelId}）
+                  </option>
+                ) : null}
+                {channels.map((channel) => (
+                  <option key={channel.id} value={channel.id}>
+                    #{channel.name}
+                    {channel.category ? `（${channel.category}）` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : channelError ? (
+              <>
+                <input
+                  className="input input-bordered w-full font-mono"
+                  value={values.announcementChannelId}
+                  required
+                  disabled={!isEditable("announcementChannelId")}
+                  placeholder="無法載入列表，請手動輸入頻道 ID"
+                  onChange={(event) =>
+                    setValues({
+                      ...values,
+                      announcementChannelId: event.target.value,
+                    })
+                  }
+                />
+                <span className="mt-1 text-xs text-warning">
+                  {channelError} 可手動輸入頻道 ID。
+                </span>
+              </>
+            ) : (
+              <div className="input input-bordered flex items-center gap-2 opacity-70">
+                <span className="loading loading-spinner loading-sm" />
+                正在載入頻道…
+              </div>
+            )}
+          </div>
         </div>
 
         <p className="text-sm opacity-60">

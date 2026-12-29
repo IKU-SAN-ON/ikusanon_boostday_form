@@ -11,6 +11,8 @@ services:
       - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID must be set}
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET must be set}
       - DISCORD_ADMIN_ROLE_IDS=${DISCORD_ADMIN_ROLE_IDS:?DISCORD_ADMIN_ROLE_IDS must be set}
+      - BOT_API_URL=${BOT_API_URL:-http://bot-api:8001}
+      - BOT_API_KEY=${BOT_API_KEY:?BOT_API_KEY must be set}
     expose:
       - "3000"
     restart: unless-stopped

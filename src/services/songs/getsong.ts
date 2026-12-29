@@ -1,4 +1,7 @@
-import type { ChunithmSongDifficulty as SongDifficulty } from "@/lib/definitions";
+import {
+  chunithmSongDifficultyEnum,
+  type ChunithmSongDifficulty as SongDifficulty,
+} from "@/lib/definitions";
 import { prisma } from "@/lib/prisma";
 import { normalizeSearchText } from "@/utils/buildSearchText";
 
@@ -110,6 +113,75 @@ export function tokenSetRatio(a: string, b: string): number {
     ratio(section, combinedB),
     ratio(combinedA, combinedB),
   );
+}
+
+export type SongSearchSummary = {
+  chunirec_id: string;
+  title: string;
+  artist: string;
+  difficulties: SongDifficulty[];
+};
+
+/**
+ * Song-level fuzzy search for member forms. One row is returned per canonical
+ * song with all of its available difficulties.
+ */
+export async function searchSongs(
+  query: string,
+  limit = 20,
+): Promise<SongSearchSummary[]> {
+  const normalizedQuery = normalizeSearchText(query);
+  const safeLimit = Math.max(0, Math.trunc(limit));
+  if (!normalizedQuery || safeLimit === 0) return [];
+
+  const rows = await loadSongs();
+  const groups = new Map<
+    string,
+    { summary: SongSearchSummary; score: number; searchLength: number }
+  >();
+  for (const row of rows) {
+    const score = tokenSetRatio(normalizedQuery, row.search_terms);
+    if (score <= 0) continue;
+    let group = groups.get(row.chunirec_id);
+    if (!group) {
+      group = {
+        summary: {
+          chunirec_id: row.chunirec_id,
+          title: row.title,
+          artist: row.artist,
+          difficulties: [],
+        },
+        score,
+        searchLength: row.search_terms.length,
+      };
+      groups.set(row.chunirec_id, group);
+    }
+    if (!group.summary.difficulties.includes(row.difficulty)) {
+      group.summary.difficulties.push(row.difficulty);
+    }
+  }
+
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      summary: {
+        ...group.summary,
+        difficulties: [...group.summary.difficulties].sort(
+          (a, b) =>
+            chunithmSongDifficultyEnum.indexOf(a) -
+            chunithmSongDifficultyEnum.indexOf(b),
+        ),
+      },
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.searchLength - b.searchLength ||
+        a.summary.title.localeCompare(b.summary.title) ||
+        a.summary.chunirec_id.localeCompare(b.summary.chunirec_id),
+    )
+    .slice(0, safeLimit)
+    .map((group) => group.summary);
 }
 
 /**

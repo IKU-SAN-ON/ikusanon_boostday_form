@@ -4,6 +4,7 @@ import type {
   PrismaClient,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { searchSongs } from "@/services/songs/getsong";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -45,5 +46,16 @@ export async function lookupCatalogSongs(
     difficulties: DIFFICULTY_ORDER.filter((difficulty) =>
       song.diffs.some((diff) => diff.difficulty === difficulty),
     ),
+  }));
+}
+
+/** Song-level fuzzy search for member song proposal forms. */
+export async function searchCatalogSongs(query: string, limit = 20) {
+  const songs = await searchSongs(query, limit);
+  return songs.map((song) => ({
+    chunirecId: song.chunirec_id,
+    title: song.title,
+    artist: song.artist,
+    difficulties: song.difficulties,
   }));
 }

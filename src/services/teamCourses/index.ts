@@ -3,6 +3,7 @@ export * from "./catalog";
 export * from "./courses";
 export * from "./draw";
 export * from "./errors";
+export * from "./member";
 export * from "./normalize";
 export * from "./proposals";
 export * from "./scores";
