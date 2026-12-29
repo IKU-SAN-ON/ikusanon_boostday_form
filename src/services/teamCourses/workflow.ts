@@ -17,12 +17,11 @@ import {
 } from "@/services/teamCourses/draw";
 import { TeamCourseError } from "@/services/teamCourses/errors";
 import {
-  getScoreDay,
-  latestSuccessfulScoreDay,
+  normalizeTeamScores,
+  type TeamScore,
 } from "@/services/teamCourses/scores";
 
 type Tx = Prisma.TransactionClient;
-type ScoreDayWithEntries = NonNullable<Awaited<ReturnType<typeof getScoreDay>>>;
 
 async function lockCourse(tx: Tx, courseId: string): Promise<TeamCourse> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -272,13 +271,11 @@ async function chooseSongs(
     },
   });
 
-  const baseline = await latestSuccessfulScoreDay(now, tx);
   const updated = await tx.teamCourse.update({
     where: { id: course.id },
     data: {
       phase: "ACTIVE",
       activatedAt: now,
-      baselineScoreDayId: baseline?.id ?? null,
       blockedReason: null,
       blockedAt: null,
       version: { increment: 1 },
@@ -301,104 +298,21 @@ async function chooseSongs(
   return updated;
 }
 
-async function blockForMissingScores(
-  tx: Tx,
-  course: TeamCourse,
-  reason: string,
-  now: Date,
-): Promise<TeamCourse> {
-  return blockCourse(tx, course, reason, now);
-}
-
 async function finishCourse(
   tx: Tx,
   course: TeamCourse,
   now: Date,
-  cutoff: Date,
+  scores: TeamScore[],
 ): Promise<TeamCourse> {
-  if (!course.activatedAt) {
-    return blockForMissingScores(
-      tx,
-      course,
-      "找不到課程開始時間，無法計分。",
-      now,
-    );
-  }
-
-  let baseline: ScoreDayWithEntries | null = null;
-  if (course.baselineScoreDayId) {
-    baseline = await getScoreDay(course.baselineScoreDayId, tx, "SUCCEEDED");
-    if (!baseline) {
-      return blockForMissingScores(
-        tx,
-        course,
-        "找不到課程基準分數快照，無法計分。",
-        now,
-      );
-    }
-  } else {
-    baseline = await tx.teamScoreDay.findFirst({
-      where: {
-        status: "SUCCEEDED",
-        completedAt: { gt: course.activatedAt, lte: cutoff },
-      },
-      orderBy: [{ completedAt: "asc" }, { scoreDate: "asc" }],
-      include: { entries: { orderBy: { playerName: "asc" } } },
-    });
-    if (!baseline) {
-      return blockForMissingScores(
-        tx,
-        course,
-        "課程期間沒有可用的分數快照，請延長結束時間。",
-        now,
-      );
-    }
-  }
-  if (!baseline.completedAt) {
-    return blockForMissingScores(
-      tx,
-      course,
-      "基準分數快照沒有完成時間，無法計分。",
-      now,
-    );
-  }
-
-  const final = await tx.teamScoreDay.findFirst({
-    where: {
-      status: "SUCCEEDED",
-      completedAt: { gt: baseline.completedAt, lte: cutoff },
-    },
-    orderBy: [{ completedAt: "desc" }, { scoreDate: "desc" }],
-    include: { entries: { orderBy: { playerName: "asc" } } },
-  });
-  if (!final || final.entries.length === 0) {
-    return blockForMissingScores(
-      tx,
-      course,
-      "課程期間只有基準快照，沒有結束前的較新分數快照；請延長結束時間。",
-      now,
-    );
-  }
-
-  const baselineScores = new Map(
-    baseline.entries.map((entry) => [entry.playerName, entry.score]),
-  );
-  const rows = final.entries
-    .map((entry) => {
-      const baselineScore = baselineScores.get(entry.playerName) ?? 0;
-      return {
-        name: entry.playerName,
-        baseline: baselineScore,
-        final: entry.score,
-        points: Math.max(0, entry.score - baselineScore),
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const totalPoints = rows.reduce((sum, row) => sum + row.points, 0);
+  const rows = scores.map((entry) => ({
+    name: entry.playerName,
+    score: entry.score,
+  }));
+  const totalScore = rows.reduce((sum, row) => sum + row.score, 0);
   const candidates = rows.map((row) => ({
     key: row.name,
     label: row.name,
-    weight: row.points,
+    weight: row.score,
     payload: row,
   }));
   const seed = newDrawSeed();
@@ -407,8 +321,8 @@ async function finishCourse(
   });
   const winner = result.candidate.payload;
   if (!winner) throw new Error("Winner draw candidate had no payload.");
-  const scores = [...rows].sort(
-    (a, b) => b.points - a.points || a.name.localeCompare(b.name),
+  const orderedScores = [...rows].sort(
+    (a, b) => b.score - a.score || a.name.localeCompare(b.name),
   );
 
   await tx.teamCourseDraw.create({
@@ -417,24 +331,21 @@ async function finishCourse(
       phase: "WINNER",
       seed,
       algorithmVersion: DRAW_ALGORITHM_VERSION,
-      candidates: scores as unknown as Prisma.InputJsonValue,
+      candidates: orderedScores as unknown as Prisma.InputJsonValue,
       result: {
         winner: winner.name,
-        points: winner.points,
-        totalPoints,
+        score: winner.score,
+        totalScore,
         usedZeroFallback: result.usedZeroFallback,
       },
-      snapshotDayId: final.id,
       createdAt: now,
     },
   });
   await tx.teamCoursePlayerResult.createMany({
-    data: scores.map((row) => ({
+    data: orderedScores.map((row) => ({
       courseId: course.id,
       playerName: row.name,
-      baselineScore: row.baseline,
-      finalScore: row.final,
-      points: row.points,
+      score: row.score,
       isWinner: row.name === winner.name,
       createdAt: now,
     })),
@@ -443,10 +354,8 @@ async function finishCourse(
     where: { id: course.id },
     data: {
       phase: "COMPLETED",
-      baselineScoreDayId: baseline.id,
-      finalScoreDayId: final.id,
       winnerName: winner.name,
-      winnerPoints: winner.points,
+      winnerPoints: winner.score,
       completedAt: now,
       blockedReason: null,
       blockedAt: null,
@@ -462,13 +371,11 @@ async function finishCourse(
       courseId: updated.id,
       name: updated.name,
       winner: winner.name,
-      winnerPoints: winner.points,
-      totalPoints,
+      winnerScore: winner.score,
+      totalScore,
       usedZeroFallback: result.usedZeroFallback,
-      scores,
+      scores: orderedScores,
       seed,
-      baselineDay: baseline.scoreDate.toISOString().slice(0, 10),
-      finalDay: final.scoreDate.toISOString().slice(0, 10),
     },
     now,
   );
@@ -511,17 +418,6 @@ export async function advanceTeamCourse(
     ) {
       return { course: await chooseSongs(tx, course, now), transitioned: true };
     }
-    if (course.phase === "ACTIVE" && (force || course.endsAt <= now)) {
-      return {
-        course: await finishCourse(
-          tx,
-          course,
-          now,
-          force ? now : course.endsAt,
-        ),
-        transitioned: true,
-      };
-    }
     return { course, transitioned: false };
   });
 }
@@ -533,6 +429,31 @@ export async function forceAdvanceTeamCourse(
   db: PrismaClient = prisma,
 ): Promise<AdvanceResult> {
   return advanceTeamCourse(courseId, { ...options, force: true }, db);
+}
+
+/**
+ * Complete an ACTIVE course using scores fetched at draw time. All-zero scores
+ * are valid and select a winner uniformly; malformed or empty scores throw.
+ */
+export async function completeTeamCourse(
+  courseId: string,
+  rawScores: Record<string, unknown>,
+  options: { now?: Date; force?: boolean } = {},
+  db: PrismaClient = prisma,
+): Promise<AdvanceResult> {
+  const now = options.now ?? new Date();
+  const force = options.force ?? false;
+  const scores = normalizeTeamScores(rawScores);
+  return db.$transaction(async (tx) => {
+    const course = await lockCourse(tx, courseId);
+    if (course.phase !== "ACTIVE" || (!force && course.endsAt > now)) {
+      return { course, transitioned: false };
+    }
+    return {
+      course: await finishCourse(tx, course, now, scores),
+      transitioned: true,
+    };
+  });
 }
 
 export type AdvanceDueSummary = {
@@ -548,7 +469,6 @@ async function dueCourseIds(now: Date, db: PrismaClient): Promise<string[]> {
         { phase: "SCHEDULED", startsAt: { lte: now } },
         { phase: "TOPIC_PROPOSALS", topicDeadline: { lte: now } },
         { phase: "SONG_PROPOSALS", songDeadline: { lte: now } },
-        { phase: "ACTIVE", endsAt: { lte: now } },
       ],
     },
     select: { id: true },

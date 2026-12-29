@@ -320,9 +320,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                 <thead>
                   <tr>
                     <th>玩家</th>
-                    <th>基準分數</th>
-                    <th>最終分數</th>
-                    <th>增加分數</th>
+                    <th>分數</th>
                     <th>得獎</th>
                   </tr>
                 </thead>
@@ -330,9 +328,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                   {course.playerResults.map((result) => (
                     <tr key={result.id}>
                       <td>{result.playerName}</td>
-                      <td>{result.baselineScore}</td>
-                      <td>{result.finalScore}</td>
-                      <td>{result.points}</td>
+                      <td>{result.score}</td>
                       <td>{result.isWinner ? "🏆" : ""}</td>
                     </tr>
                   ))}

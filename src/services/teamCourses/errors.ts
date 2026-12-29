@@ -7,7 +7,8 @@ export type TeamCourseErrorCode =
   | "CONFLICT"
   | "SONG_NOT_FOUND"
   | "SONG_DIFFICULTY_UNAVAILABLE"
-  | "CATALOG_UNAVAILABLE";
+  | "CATALOG_UNAVAILABLE"
+  | "BOT_API_UNAVAILABLE";
 
 export class TeamCourseError extends Error {
   readonly code: TeamCourseErrorCode;

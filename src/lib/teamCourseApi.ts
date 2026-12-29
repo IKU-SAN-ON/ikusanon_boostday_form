@@ -44,6 +44,7 @@ const ERROR_STATUS: Record<TeamCourseError["code"], number> = {
   SONG_NOT_FOUND: 422,
   SONG_DIFFICULTY_UNAVAILABLE: 422,
   CATALOG_UNAVAILABLE: 503,
+  BOT_API_UNAVAILABLE: 503,
 };
 
 export function teamCourseApiError(error: unknown): NextResponse {

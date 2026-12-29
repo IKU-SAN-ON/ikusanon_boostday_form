@@ -305,7 +305,7 @@ export async function getTeamCourse(courseId: string, db: Db = prisma) {
       selectedTopic: true,
       selectedSongs: { orderBy: { position: "asc" } },
       draws: { orderBy: { createdAt: "asc" } },
-      playerResults: { orderBy: [{ points: "desc" }, { playerName: "asc" }] },
+      playerResults: { orderBy: [{ score: "desc" }, { playerName: "asc" }] },
       announcementJobs: { orderBy: { createdAt: "asc" } },
       topicProposals: { orderBy: { createdAt: "asc" } },
       songProposals: {

@@ -16,7 +16,7 @@ import { createHash, randomBytes } from "node:crypto";
  * - Songs: exponential race. For each positive-weight candidate draw u and
  *   compute key = -ln(1-u)/weight. The smallest keys win. This is equivalent
  *   to weighted sampling without replacement.
- * - Winner: weighted single choice over gained course points. If every weight
+ * - Winner: weighted single choice over current course scores. If every weight
  *   is zero an explicitly reported uniform fallback is used.
  */
 export const DRAW_ALGORITHM_VERSION = "sha256-counter-v1";

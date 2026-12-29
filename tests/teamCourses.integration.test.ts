@@ -7,7 +7,7 @@ function at(day: number, hour = 10): Date {
   return new Date(Date.UTC(2026, 0, day, hour, 0, 0));
 }
 
-test("team course workflow persists proposals, draws, snapshots and announcements", {
+test("team course workflow draws songs and completes using scores fetched at draw time", {
   skip: !runIntegration,
 }, async () => {
   const { prisma } = await import("../src/lib/prisma");
@@ -20,8 +20,6 @@ test("team course workflow persists proposals, draws, snapshots and announcement
   await prisma.teamSongProposal.deleteMany();
   await prisma.teamTopicProposal.deleteMany();
   await prisma.teamCourse.deleteMany();
-  await prisma.teamScoreEntry.deleteMany();
-  await prisma.teamScoreDay.deleteMany();
   await prisma.chunithmSongDiff.deleteMany();
   await prisma.chunithmSong.deleteMany();
 
@@ -102,43 +100,18 @@ test("team course workflow persists proposals, draws, snapshots and announcement
     prisma,
   );
 
-  const baseline = await services.claimScoreDay({ now: at(1, 7) }, prisma);
-  assert.ok(baseline);
-  await services.completeScoreDay(
-    baseline.id,
-    [
-      { playerName: "Alice", score: 100 },
-      { playerName: "Bob", score: 200 },
-    ],
-    { now: at(1, 7) },
-    prisma,
-  );
-  assert.equal(await services.claimScoreDay({ now: at(1, 8) }, prisma), null);
-
   await services.advanceTeamCourse(course.id, { now: at(3, 10) }, prisma);
   let state = await services.getTeamCourse(course.id, prisma);
   assert.equal(state.phase, "ACTIVE");
   assert.equal(state.selectedSongs.length, 3);
   assert.equal(state.draws.filter((draw) => draw.phase === "SONGS").length, 1);
 
-  for (const [day, alice, bob] of [
-    [4, 130, 240],
-    [5, 150, 250],
-  ] as const) {
-    const dayClaim = await services.claimScoreDay({ now: at(day, 7) }, prisma);
-    assert.ok(dayClaim);
-    await services.completeScoreDay(
-      dayClaim.id,
-      [
-        { playerName: "Alice", score: alice },
-        { playerName: "Bob", score: bob },
-      ],
-      { now: at(day, 7) },
-      prisma,
-    );
-  }
-
-  await services.advanceTeamCourse(course.id, { now: at(5, 10) }, prisma);
+  await services.completeTeamCourse(
+    course.id,
+    { Alice: 50, Bob: 50 },
+    { now: at(5, 10) },
+    prisma,
+  );
   state = await services.getTeamCourse(course.id, prisma);
   assert.equal(state.phase, "COMPLETED");
   assert.equal(state.winnerPoints, 50);
@@ -149,19 +122,30 @@ test("team course workflow persists proposals, draws, snapshots and announcement
     ["START", "TOPIC_RESULT", "SONGS_SELECTED", "FINISHED"],
   );
 
-  const dueJobs = await services.listDueAnnouncementJobs(
-    { now: at(5, 11) },
+  let delivered = 0;
+  const delivery = await services.deliverDueAnnouncements(
+    {
+      now: at(5, 11),
+      send: async () => {
+        delivered += 1;
+        return `message-${delivered}`;
+      },
+    },
     prisma,
   );
-  const firstJob = dueJobs[0];
-  assert.ok(firstJob);
-  const sent = await services.markAnnouncementJobSent(
-    firstJob.id,
-    "987654321",
-    { now: at(5, 11) },
-    prisma,
+  assert.deepEqual(
+    { sent: delivery.sent, failed: delivery.failed },
+    {
+      sent: 4,
+      failed: 0,
+    },
   );
-  assert.equal(sent.status, "SENT");
+  state = await services.getTeamCourse(course.id, prisma);
+  assert.ok(
+    state.announcementJobs.every(
+      (job) => job.status === "SENT" && job.discordMessageId !== null,
+    ),
+  );
 
   const future = await services.createTeamCourse({
     name: "Force advance course",
@@ -367,4 +351,110 @@ test("member proposal APIs return only the token owner's submission and catalog 
   assert.equal(invalid.ok, false);
   if (!invalid.ok) assert.equal(invalid.response.status, 401);
   await prisma.tokenSession.delete({ where: { token } });
+});
+
+test("score fetch happens at draw time and all-zero scores use uniform fallback", {
+  skip: !runIntegration,
+}, async () => {
+  const { prisma } = await import("../src/lib/prisma");
+  const services = await import("../src/services/teamCourses");
+  await prisma.teamAnnouncementJob.deleteMany();
+  await prisma.teamCoursePlayerResult.deleteMany();
+  await prisma.teamCourseDraw.deleteMany();
+  await prisma.teamSelectedSong.deleteMany();
+  await prisma.teamSongProposal.deleteMany();
+  await prisma.teamTopicProposal.deleteMany();
+  await prisma.teamCourse.deleteMany();
+  await prisma.chunithmSongDiff.deleteMany();
+  await prisma.chunithmSong.deleteMany();
+
+  for (const index of [1, 2, 3]) {
+    await prisma.chunithmSong.create({
+      data: {
+        title: `Zero Song ${index}`,
+        artist: "Artist",
+        genre: "Genre",
+        chunirec_id: `zero-song-${index}`,
+        search_terms: `zero song ${index}`,
+        diffs: {
+          create: [{ difficulty: "BAS", const: 1, notes: 10, unknown: false }],
+        },
+      },
+    });
+  }
+  const course = await services.createTeamCourse({
+    name: "Zero score draw",
+    announcementChannelId: "123456789",
+    startsAt: at(1, 9),
+    topicDeadline: at(2, 10),
+    songDeadline: at(3, 10),
+    endsAt: at(4, 10),
+    now: at(1, 8),
+  });
+  await services.advanceTeamCourse(course.id, { now: at(1, 9) }, prisma);
+  await services.submitTopicProposal(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000001",
+      text: "Zero topic",
+      now: at(1, 10),
+    },
+    prisma,
+  );
+  await services.forceAdvanceTeamCourse(course.id, { now: at(1, 11) }, prisma);
+  await services.submitSongBallot(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000001",
+      songs: [1, 2, 3].map((index) => ({
+        chunirecId: `zero-song-${index}`,
+        difficulty: "BAS" as const,
+      })),
+      now: at(1, 12),
+    },
+    prisma,
+  );
+  await services.forceAdvanceTeamCourse(course.id, { now: at(1, 13) }, prisma);
+  assert.equal(
+    (await services.getTeamCourse(course.id, prisma)).phase,
+    "ACTIVE",
+  );
+
+  await assert.rejects(() =>
+    services.completeTeamCourse(course.id, {}, { now: at(4, 10) }, prisma),
+  );
+  const failedFetch = await services.processDueTeamCourses(
+    {
+      now: at(4, 10),
+      fetchScores: async () => {
+        throw new Error("parser unavailable");
+      },
+    },
+    prisma,
+  );
+  assert.equal(failedFetch.completed, 0);
+  assert.equal(failedFetch.failures.length, 1);
+  assert.equal(
+    (await services.getTeamCourse(course.id, prisma)).phase,
+    "ACTIVE",
+  );
+
+  const fetched = await services.processDueTeamCourses(
+    {
+      now: at(4, 10),
+      fetchScores: async () => ({ Alice: 0, Bob: 0 }),
+    },
+    prisma,
+  );
+  assert.equal(fetched.completed, 1);
+  assert.equal(fetched.failures.length, 0);
+  const completed = await services.getTeamCourse(course.id, prisma);
+  assert.equal(completed.phase, "COMPLETED");
+  assert.ok(completed.playerResults.every((row) => row.score === 0));
+  const draw = completed.draws.find((item) => item.phase === "WINNER");
+  assert.ok(draw);
+  assert.equal(
+    (draw.result as { usedZeroFallback?: boolean }).usedZeroFallback,
+    true,
+  );
 });

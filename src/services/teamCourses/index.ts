@@ -2,6 +2,7 @@ export * from "./announcements";
 export * from "./catalog";
 export * from "./courses";
 export * from "./draw";
+export * from "./drawWorker";
 export * from "./errors";
 export * from "./member";
 export * from "./normalize";

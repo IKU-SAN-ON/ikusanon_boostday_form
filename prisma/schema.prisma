@@ -154,12 +154,6 @@ enum TeamCourseDrawPhase {
   WINNER
 }
 
-enum TeamScoreDayStatus {
-  CLAIMED
-  SUCCEEDED
-  FAILED
-}
-
 enum TeamAnnouncementKind {
   START
   TOPIC_RESULT
@@ -190,10 +184,6 @@ model TeamCourse {
   cancelledAt           DateTime?                @db.Timestamptz(3)
   selectedTopicId       String?                  @unique
   selectedTopic         TeamTopicProposal?       @relation("SelectedTopic", fields: [selectedTopicId], references: [id], onDelete: SetNull)
-  baselineScoreDayId    String?
-  baselineScoreDay      TeamScoreDay?            @relation("CourseBaseline", fields: [baselineScoreDayId], references: [id], onDelete: SetNull)
-  finalScoreDayId       String?
-  finalScoreDay         TeamScoreDay?            @relation("CourseFinal", fields: [finalScoreDayId], references: [id], onDelete: SetNull)
   winnerName            String?
   winnerPoints          Int?
   createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
@@ -274,55 +264,23 @@ model TeamCourseDraw {
   algorithmVersion String              @db.VarChar(50)
   candidates       Json
   result           Json
-  snapshotDayId    String?
-  snapshotDay      TeamScoreDay?       @relation("DrawSnapshot", fields: [snapshotDayId], references: [id], onDelete: SetNull)
   createdAt        DateTime            @default(now()) @db.Timestamptz(3)
 
   @@unique([courseId, phase])
-  @@index([snapshotDayId])
   @@map("team_course_draws")
 }
 
-model TeamScoreDay {
-  id          String             @id @default(uuid())
-  scoreDate   DateTime           @unique @db.Date
-  status      TeamScoreDayStatus
-  claimedAt   DateTime           @db.Timestamptz(3)
-  completedAt DateTime?          @db.Timestamptz(3)
-  error       String?            @db.Text
-  entries     TeamScoreEntry[]
-  baselineFor TeamCourse[]       @relation("CourseBaseline")
-  finalFor    TeamCourse[]       @relation("CourseFinal")
-  winnerDraws TeamCourseDraw[]   @relation("DrawSnapshot")
-
-  @@index([status, completedAt])
-  @@map("team_score_days")
-}
-
-model TeamScoreEntry {
-  id         String       @id @default(uuid())
-  scoreDayId String
-  scoreDay   TeamScoreDay @relation(fields: [scoreDayId], references: [id], onDelete: Cascade)
+model TeamCoursePlayerResult {
+  id         String     @id @default(uuid())
+  courseId   String
+  course     TeamCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
   playerName String
   score      Int
-
-  @@unique([scoreDayId, playerName])
-  @@map("team_score_entries")
-}
-
-model TeamCoursePlayerResult {
-  id            String     @id @default(uuid())
-  courseId      String
-  course        TeamCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  playerName    String
-  baselineScore Int
-  finalScore    Int
-  points        Int
-  isWinner      Boolean    @default(false)
-  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  isWinner   Boolean    @default(false)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
 
   @@unique([courseId, playerName])
-  @@index([courseId, points])
+  @@index([courseId, score])
   @@map("team_course_player_results")
 }
 
