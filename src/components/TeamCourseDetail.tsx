@@ -36,7 +36,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
     try {
       setCourse(
         await adminApi<TeamCourseDetailDto>(
-          `/api/admin/team-courses/${encodeURIComponent(courseId)}`,
+          `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}`,
         ),
       );
     } catch (caught) {
@@ -104,7 +104,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
     setDeletingId(proposalId);
     try {
       await adminApi(
-        `/api/admin/team-courses/${encodeURIComponent(courseId)}/${kind}/${encodeURIComponent(proposalId)}`,
+        `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}/${kind}/${encodeURIComponent(proposalId)}`,
         { method: "DELETE" },
       );
       await load();

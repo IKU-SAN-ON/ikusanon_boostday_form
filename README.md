@@ -107,10 +107,12 @@ Public endpoints
 Internal endpoints
 
 - `GET|POST /api/auth/[...all]` — Better Auth endpoints (Discord OAuth and sessions)
-- `GET /api/admin/discord/channels` — admin-protected proxy to the private bot API
-- `GET /api/team-courses/available` — token-protected member course list
-- `GET|PUT /api/team-courses/[id]/proposal[/topic|/songs]` — token-protected proposals
-- `GET /api/team-courses/songs/search` — token-protected canonical song search
+- `GET /api/v1/admin/discord/channels` — admin-protected proxy to the private bot API
+- `GET /api/v1/team-courses/available` — token-protected member course list
+- `GET|PUT /api/v1/team-courses/[id]/proposal[/topic|/songs]` — token-protected proposals
+- `GET /api/v1/team-courses/songs/search` — token-protected canonical song search
+- `/api/v1/admin/team-courses/...` — admin-protected course management
+- `POST /api/v1/internal/team-courses/tick` — worker-protected team-course tick; blocked externally by Nginx
 - `POST /api/v1/internal/auth/tokengen` — generate token for a user (internal)
 - `GET /api/v1/internal/boostday/viewall?year=<yyyy>&month=<1-12>` — fetch all users' dates for a month (internal)
 - `GET /api/v1/internal/boostday/viewuser?userId=<id>&year=<yyyy>&month=<1-12>` — fetch one user’s dates (internal)

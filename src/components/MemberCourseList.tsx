@@ -16,7 +16,7 @@ export function MemberCourseList({ token }: { token: string }) {
       setCourses(
         await memberApi<AvailableTeamCourse[]>(
           token,
-          "/api/team-courses/available",
+          "/api/v1/team-courses/available",
         ),
       );
     } catch (caught) {

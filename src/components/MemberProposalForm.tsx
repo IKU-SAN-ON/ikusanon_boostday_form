@@ -29,7 +29,7 @@ export function MemberProposalForm({
       setState(
         await memberApi<MemberProposalState>(
           token,
-          `/api/team-courses/${encodeURIComponent(courseId)}/proposal`,
+          `/api/v1/team-courses/${encodeURIComponent(courseId)}/proposal`,
         ),
       );
     } catch (caught) {

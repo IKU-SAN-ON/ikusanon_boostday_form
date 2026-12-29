@@ -16,7 +16,7 @@ export function TeamCourseEditForm({ courseId }: { courseId: string }) {
   const load = useCallback(async () => {
     try {
       const loaded = await adminApi<TeamCourseDetailDto>(
-        `/api/admin/team-courses/${encodeURIComponent(courseId)}`,
+        `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}`,
       );
       if (loaded.phase === "COMPLETED" || loaded.phase === "CANCELLED") {
         router.replace(`/admin/courses/${courseId}`);

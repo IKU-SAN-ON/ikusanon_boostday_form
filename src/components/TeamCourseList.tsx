@@ -18,7 +18,7 @@ export function TeamCourseList() {
     setError(null);
     try {
       setCourses(
-        await adminApi<TeamCourseSummaryDto[]>("/api/admin/team-courses"),
+        await adminApi<TeamCourseSummaryDto[]>("/api/v1/admin/team-courses"),
       );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "載入失敗。");

@@ -90,7 +90,7 @@ export function TeamCourseForm({
 
   useEffect(() => {
     let active = true;
-    adminApi<DiscordChannelOption[]>("/api/admin/discord/channels")
+    adminApi<DiscordChannelOption[]>("/api/v1/admin/discord/channels")
       .then((items) => {
         if (active) setChannels(items);
       })
@@ -133,7 +133,7 @@ export function TeamCourseForm({
     try {
       if (mode === "create") {
         const course = await adminApi<{ id: string }>(
-          "/api/admin/team-courses",
+          "/api/v1/admin/team-courses",
           { method: "POST", body: payload },
         );
         router.push(`/admin/courses/${course.id}`);
@@ -144,7 +144,7 @@ export function TeamCourseForm({
           return;
         }
         await adminApi<{ id: string }>(
-          `/api/admin/team-courses/${encodeURIComponent(courseId)}`,
+          `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}`,
           { method: "PATCH", body: payload },
         );
         router.push(`/admin/courses/${courseId}`);

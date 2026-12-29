@@ -36,7 +36,7 @@ export function SongSearchInput({
       try {
         const songs = await memberApi<SongChoice[]>(
           token,
-          `/api/team-courses/songs/search?q=${encodeURIComponent(trimmed)}`,
+          `/api/v1/team-courses/songs/search?q=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal },
         );
         setResults(songs);

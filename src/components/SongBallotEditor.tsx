@@ -98,7 +98,7 @@ export function SongBallotEditor({
     try {
       const state = await memberApi<MemberProposalState>(
         token,
-        `/api/team-courses/${encodeURIComponent(courseId)}/proposal/songs`,
+        `/api/v1/team-courses/${encodeURIComponent(courseId)}/proposal/songs`,
         {
           method: "PUT",
           body: {

@@ -427,14 +427,14 @@ test("member proposal APIs return only the token owner's submission and catalog 
     },
   });
   const valid = await requireMemberApi(
-    new Request("http://localhost/api/team-courses/available", {
+    new Request("http://localhost/api/v1/team-courses/available", {
       headers: { Authorization: `Bearer ${token}` },
     }),
   );
   assert.equal(valid.ok, true);
   if (valid.ok) assert.equal(valid.userId, member);
   const invalid = await requireMemberApi(
-    new Request("http://localhost/api/team-courses/available", {
+    new Request("http://localhost/api/v1/team-courses/available", {
       headers: { Authorization: "Bearer not-a-token" },
     }),
   );

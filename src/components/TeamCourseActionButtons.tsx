@@ -40,7 +40,7 @@ export function TeamCourseActionButtons({
     setError(null);
     try {
       const result = await adminApi<{ blockedReason: string | null }>(
-        `/api/admin/team-courses/${encodeURIComponent(courseId)}/force-advance`,
+        `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}/force-advance`,
         { method: "POST" },
       );
       if (result.blockedReason) setError(result.blockedReason);
@@ -58,7 +58,7 @@ export function TeamCourseActionButtons({
     setError(null);
     try {
       await adminApi(
-        `/api/admin/team-courses/${encodeURIComponent(courseId)}/cancel`,
+        `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}/cancel`,
         { method: "POST" },
       );
       onChanged?.();
@@ -81,7 +81,7 @@ export function TeamCourseActionButtons({
     setError(null);
     try {
       await adminApi(
-        `/api/admin/team-courses/${encodeURIComponent(courseId)}`,
+        `/api/v1/admin/team-courses/${encodeURIComponent(courseId)}`,
         { method: "DELETE" },
       );
       router.push("/admin");

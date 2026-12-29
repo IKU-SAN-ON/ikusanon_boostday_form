@@ -30,7 +30,7 @@ export function TopicProposalEditor({
     try {
       const state = await memberApi<MemberProposalState>(
         token,
-        `/api/team-courses/${encodeURIComponent(courseId)}/proposal/topic`,
+        `/api/v1/team-courses/${encodeURIComponent(courseId)}/proposal/topic`,
         { method: "PUT", body: { text } },
       );
       setText(state.topic ?? "");
