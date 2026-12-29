@@ -19,7 +19,7 @@ export default async function getTokenSession(token: string): Promise<string> {
 
     // Check if the token session exists and is not expired
     if (!tokenSession || tokenSession.expiresAt < new Date()) {
-      console.warn("getTokenSession: Invalid or expired token:", token);
+      console.warn("getTokenSession: Invalid or expired token");
       throw new InvalidTokenError("Invalid token");
     }
 

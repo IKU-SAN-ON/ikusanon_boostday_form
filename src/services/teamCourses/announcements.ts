@@ -71,7 +71,14 @@ export async function recordAnnouncementFailure(
 }
 
 function escapeMarkdown(value: unknown): string {
-  return String(value ?? "").replace(/([*_`~|>\\])/g, "\\$1");
+  return (
+    String(value ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/[*_`~|>#[\]()]/g, "\\$&")
+      // Break URL detection so user text cannot create clickable links.
+      .replace(/:\/\//g, ":\u200b//")
+      .replace(/www\./gi, "www\u200b.")
+  );
 }
 
 function timestamp(value: unknown): string {

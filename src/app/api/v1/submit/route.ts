@@ -13,7 +13,6 @@ import { verifyDate } from "@/utils/verifyDate";
 export async function POST(request: NextRequest) {
   try {
     const requestData = await request.json();
-    console.log("Received submission data:", requestData);
 
     const { token, selectedDates } = SubmitDataRequestSchema.parse(requestData);
 
