@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const runIntegration = process.env.TEAM_COURSE_INTEGRATION_TEST === "1";
+
+function at(day: number, hour = 10): Date {
+  return new Date(Date.UTC(2026, 0, day, hour, 0, 0));
+}
+
+test("team course workflow persists proposals, draws, snapshots and announcements", {
+  skip: !runIntegration,
+}, async () => {
+  const { prisma } = await import("../src/lib/prisma");
+  const services = await import("../src/services/teamCourses");
+
+  await prisma.teamAnnouncementJob.deleteMany();
+  await prisma.teamCoursePlayerResult.deleteMany();
+  await prisma.teamCourseDraw.deleteMany();
+  await prisma.teamSelectedSong.deleteMany();
+  await prisma.teamSongProposal.deleteMany();
+  await prisma.teamTopicProposal.deleteMany();
+  await prisma.teamCourse.deleteMany();
+  await prisma.teamScoreEntry.deleteMany();
+  await prisma.teamScoreDay.deleteMany();
+  await prisma.chunithmSongDiff.deleteMany();
+  await prisma.chunithmSong.deleteMany();
+
+  for (const index of [1, 2, 3]) {
+    await prisma.chunithmSong.create({
+      data: {
+        title: `Song ${index}`,
+        artist: "Artist",
+        genre: "Genre",
+        chunirec_id: `song-${index}`,
+        search_terms: `song ${index}`,
+        diffs: {
+          create: (["BAS", "EXP", "MAS"] as const).map((difficulty) => ({
+            difficulty,
+            const: 10,
+            notes: 100,
+            unknown: false,
+          })),
+        },
+      },
+    });
+  }
+
+  const course = await services.createTeamCourse({
+    name: "Integration course",
+    announcementChannelId: "123456789",
+    startsAt: at(1, 9),
+    topicDeadline: at(2, 10),
+    songDeadline: at(3, 10),
+    endsAt: at(5, 10),
+    now: at(1, 8),
+  });
+
+  await services.advanceTeamCourse(course.id, { now: at(1, 9) }, prisma);
+  await services.submitTopicProposal(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000001",
+      text: "Happy songs",
+      now: at(1, 10),
+    },
+    prisma,
+  );
+  await services.submitTopicProposal(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000002",
+      text: " happy   songs ",
+      now: at(1, 11),
+    },
+    prisma,
+  );
+  await services.advanceTeamCourse(course.id, { now: at(2, 10) }, prisma);
+
+  await services.submitSongBallot(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000001",
+      songs: [
+        { chunirecId: "song-1", difficulty: "EXP" },
+        { chunirecId: "song-2", difficulty: "BAS" },
+        { chunirecId: "song-3", difficulty: "MAS" },
+      ],
+      now: at(2, 11),
+    },
+    prisma,
+  );
+  await services.submitSongBallot(
+    {
+      courseId: course.id,
+      proposerDiscordId: "10000000000000002",
+      songs: [
+        { chunirecId: "song-1", difficulty: "MAS" },
+        { chunirecId: "song-2", difficulty: "BAS" },
+      ],
+      now: at(2, 12),
+    },
+    prisma,
+  );
+
+  const baseline = await services.claimScoreDay({ now: at(1, 7) }, prisma);
+  assert.ok(baseline);
+  await services.completeScoreDay(
+    baseline.id,
+    [
+      { playerName: "Alice", score: 100 },
+      { playerName: "Bob", score: 200 },
+    ],
+    { now: at(1, 7) },
+    prisma,
+  );
+  assert.equal(await services.claimScoreDay({ now: at(1, 8) }, prisma), null);
+
+  await services.advanceTeamCourse(course.id, { now: at(3, 10) }, prisma);
+  let state = await services.getTeamCourse(course.id, prisma);
+  assert.equal(state.phase, "ACTIVE");
+  assert.equal(state.selectedSongs.length, 3);
+  assert.equal(state.draws.filter((draw) => draw.phase === "SONGS").length, 1);
+
+  for (const [day, alice, bob] of [
+    [4, 130, 240],
+    [5, 150, 250],
+  ] as const) {
+    const dayClaim = await services.claimScoreDay({ now: at(day, 7) }, prisma);
+    assert.ok(dayClaim);
+    await services.completeScoreDay(
+      dayClaim.id,
+      [
+        { playerName: "Alice", score: alice },
+        { playerName: "Bob", score: bob },
+      ],
+      { now: at(day, 7) },
+      prisma,
+    );
+  }
+
+  await services.advanceTeamCourse(course.id, { now: at(5, 10) }, prisma);
+  state = await services.getTeamCourse(course.id, prisma);
+  assert.equal(state.phase, "COMPLETED");
+  assert.equal(state.winnerPoints, 50);
+  assert.ok(state.winnerName === "Alice" || state.winnerName === "Bob");
+  assert.equal(state.playerResults.length, 2);
+  assert.deepEqual(
+    state.announcementJobs.map((job) => job.kind),
+    ["START", "TOPIC_RESULT", "SONGS_SELECTED", "FINISHED"],
+  );
+
+  const dueJobs = await services.listDueAnnouncementJobs(
+    { now: at(5, 11) },
+    prisma,
+  );
+  const firstJob = dueJobs[0];
+  assert.ok(firstJob);
+  const sent = await services.markAnnouncementJobSent(
+    firstJob.id,
+    "987654321",
+    { now: at(5, 11) },
+    prisma,
+  );
+  assert.equal(sent.status, "SENT");
+
+  const future = await services.createTeamCourse({
+    name: "Force advance course",
+    announcementChannelId: "123456789",
+    startsAt: at(10, 9),
+    topicDeadline: at(11, 10),
+    songDeadline: at(12, 10),
+    endsAt: at(20, 10),
+    now: at(1, 8),
+  });
+  const forced = await services.forceAdvanceTeamCourse(
+    future.id,
+    { now: at(1, 9) },
+    prisma,
+  );
+  assert.equal(forced.transitioned, true);
+  assert.equal(forced.course.phase, "TOPIC_PROPOSALS");
+
+  await services.deleteTeamCourse(course.id, prisma);
+  await assert.rejects(
+    services.getTeamCourse(course.id, prisma),
+    /Team course not found/,
+  );
+});

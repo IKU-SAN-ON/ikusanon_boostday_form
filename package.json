@@ -10,7 +10,8 @@
     "lint:fix": "biome check --fix",
     "format": "biome format --write",
     "generate": "prisma generate",
-    "deploy": "prisma generate && prisma migrate deploy && next build"
+    "deploy": "prisma generate && prisma migrate deploy && next build",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "1.7.32",
