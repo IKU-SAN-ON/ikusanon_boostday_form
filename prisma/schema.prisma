@@ -86,16 +86,16 @@ model Verification {
 model tokenSession {
   id        String   @id @default(uuid())
   token     String   @unique
-  userId    String   // Discord user ID
+  userId    String // Discord user ID
   expiresAt DateTime
 
   @@map("tokenSessions")
 }
 
 model availability {
-  id     String   @id @default(uuid())
-  userId String
-  date   DateTime @db.Date // Store only the date part, without time
+  id        String   @id @default(uuid())
+  userId    String
+  date      DateTime @db.Date // Store only the date part, without time
   createdAt DateTime @default(now())
 
   @@unique([userId, date])
@@ -104,25 +104,233 @@ model availability {
 }
 
 model chunithmSong {
-  id            Int                 @id @default(autoincrement())
-  title         String
-  artist        String
-  genre         String
-  img_name      String?  // The image file name, optional
-  chunirec_id   String              @unique
-  search_terms  String
-  diffs         chunithmSongDiff[]
+  id           Int                @id @default(autoincrement())
+  title        String
+  artist       String
+  genre        String
+  img_name     String? // The image file name, optional
+  chunirec_id  String             @unique
+  search_terms String
+  diffs        chunithmSongDiff[]
 }
 
 model chunithmSongDiff {
-  id            Int                 @id @default(autoincrement())
-  songId        Int
-  song          chunithmSong        @relation(fields: [songId], references: [id], onDelete: Cascade)
-  const         Float
-  difficulty    chunithmDifficulty
-  notes         Int
-  unknown       Boolean
+  id         Int                @id @default(autoincrement())
+  songId     Int
+  song       chunithmSong       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  const      Float
+  difficulty chunithmDifficulty
+  notes      Int
+  unknown    Boolean
 
   @@unique([songId, difficulty])
   @@index([difficulty])
+}
+
+enum TeamCoursePhase {
+  SCHEDULED
+  TOPIC_PROPOSALS
+  SONG_PROPOSALS
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum TeamCourseDrawPhase {
+  TOPIC
+  SONGS
+  WINNER
+}
+
+enum TeamScoreDayStatus {
+  CLAIMED
+  SUCCEEDED
+  FAILED
+}
+
+enum TeamAnnouncementKind {
+  START
+  TOPIC_RESULT
+  SONGS_SELECTED
+  FINISHED
+}
+
+enum TeamAnnouncementStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
+model TeamCourse {
+  id                    String                   @id @default(uuid())
+  name                  String                   @db.VarChar(100)
+  phase                 TeamCoursePhase          @default(SCHEDULED)
+  startsAt              DateTime                 @db.Timestamptz(3)
+  topicDeadline         DateTime                 @db.Timestamptz(3)
+  songDeadline          DateTime                 @db.Timestamptz(3)
+  endsAt                DateTime                 @db.Timestamptz(3)
+  announcementChannelId String
+  blockedReason         String?                  @db.Text
+  blockedAt             DateTime?                @db.Timestamptz(3)
+  version               Int                      @default(0)
+  activatedAt           DateTime?                @db.Timestamptz(3)
+  completedAt           DateTime?                @db.Timestamptz(3)
+  cancelledAt           DateTime?                @db.Timestamptz(3)
+  selectedTopicId       String?                  @unique
+  selectedTopic         TeamTopicProposal?       @relation("SelectedTopic", fields: [selectedTopicId], references: [id], onDelete: SetNull)
+  baselineScoreDayId    String?
+  baselineScoreDay      TeamScoreDay?            @relation("CourseBaseline", fields: [baselineScoreDayId], references: [id], onDelete: SetNull)
+  finalScoreDayId       String?
+  finalScoreDay         TeamScoreDay?            @relation("CourseFinal", fields: [finalScoreDayId], references: [id], onDelete: SetNull)
+  winnerName            String?
+  winnerPoints          Int?
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+  topicProposals        TeamTopicProposal[]      @relation("CourseTopics")
+  songProposals         TeamSongProposal[]
+  selectedSongs         TeamSelectedSong[]
+  draws                 TeamCourseDraw[]
+  playerResults         TeamCoursePlayerResult[]
+  announcementJobs      TeamAnnouncementJob[]
+
+  @@index([phase, startsAt])
+  @@index([phase, topicDeadline])
+  @@index([phase, songDeadline])
+  @@index([phase, endsAt])
+  @@index([createdAt])
+  @@map("team_courses")
+}
+
+model TeamTopicProposal {
+  id                String      @id @default(uuid())
+  courseId          String
+  course            TeamCourse  @relation("CourseTopics", fields: [courseId], references: [id], onDelete: Restrict)
+  proposerDiscordId String
+  text              String      @db.VarChar(200)
+  normalizedText    String      @db.VarChar(250)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @db.Timestamptz(3)
+  selectedByCourse  TeamCourse? @relation("SelectedTopic")
+
+  @@unique([courseId, proposerDiscordId])
+  @@index([courseId, normalizedText])
+  @@map("team_topic_proposals")
+}
+
+model TeamSongProposal {
+  id                String             @id @default(uuid())
+  courseId          String
+  course            TeamCourse         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  proposerDiscordId String
+  slot              Int
+  chunirecId        String
+  title             String             @db.VarChar(200)
+  artist            String             @db.VarChar(200)
+  difficulty        chunithmDifficulty
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@unique([courseId, proposerDiscordId, slot])
+  @@unique([courseId, proposerDiscordId, chunirecId])
+  @@index([courseId, chunirecId])
+  @@map("team_song_proposals")
+}
+
+model TeamSelectedSong {
+  courseId        String
+  course          TeamCourse         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  position        Int
+  chunirecId      String
+  title           String             @db.VarChar(200)
+  artist          String             @db.VarChar(200)
+  difficulty      chunithmDifficulty
+  voteCount       Int
+  difficultyVotes Json
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@id([courseId, position])
+  @@unique([courseId, chunirecId])
+  @@map("team_selected_songs")
+}
+
+model TeamCourseDraw {
+  id               String              @id @default(uuid())
+  courseId         String
+  course           TeamCourse          @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  phase            TeamCourseDrawPhase
+  seed             String              @db.VarChar(64)
+  algorithmVersion String              @db.VarChar(50)
+  candidates       Json
+  result           Json
+  snapshotDayId    String?
+  snapshotDay      TeamScoreDay?       @relation("DrawSnapshot", fields: [snapshotDayId], references: [id], onDelete: SetNull)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+
+  @@unique([courseId, phase])
+  @@index([snapshotDayId])
+  @@map("team_course_draws")
+}
+
+model TeamScoreDay {
+  id          String             @id @default(uuid())
+  scoreDate   DateTime           @unique @db.Date
+  status      TeamScoreDayStatus
+  claimedAt   DateTime           @db.Timestamptz(3)
+  completedAt DateTime?          @db.Timestamptz(3)
+  error       String?            @db.Text
+  entries     TeamScoreEntry[]
+  baselineFor TeamCourse[]       @relation("CourseBaseline")
+  finalFor    TeamCourse[]       @relation("CourseFinal")
+  winnerDraws TeamCourseDraw[]   @relation("DrawSnapshot")
+
+  @@index([status, completedAt])
+  @@map("team_score_days")
+}
+
+model TeamScoreEntry {
+  id         String       @id @default(uuid())
+  scoreDayId String
+  scoreDay   TeamScoreDay @relation(fields: [scoreDayId], references: [id], onDelete: Cascade)
+  playerName String
+  score      Int
+
+  @@unique([scoreDayId, playerName])
+  @@map("team_score_entries")
+}
+
+model TeamCoursePlayerResult {
+  id            String     @id @default(uuid())
+  courseId      String
+  course        TeamCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  playerName    String
+  baselineScore Int
+  finalScore    Int
+  points        Int
+  isWinner      Boolean    @default(false)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([courseId, playerName])
+  @@index([courseId, points])
+  @@map("team_course_player_results")
+}
+
+model TeamAnnouncementJob {
+  id               String                 @id @default(uuid())
+  courseId         String
+  course           TeamCourse             @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  kind             TeamAnnouncementKind
+  channelId        String
+  payload          Json
+  status           TeamAnnouncementStatus @default(PENDING)
+  attempts         Int                    @default(0)
+  nextAttemptAt    DateTime               @db.Timestamptz(3)
+  discordMessageId String?
+  lastError        String?                @db.Text
+  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
+  sentAt           DateTime?              @db.Timestamptz(3)
+  cancelledAt      DateTime?              @db.Timestamptz(3)
+
+  @@unique([courseId, kind])
+  @@index([status, nextAttemptAt])
+  @@map("team_announcement_jobs")
 }
