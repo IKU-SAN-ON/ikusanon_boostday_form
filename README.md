@@ -42,6 +42,20 @@ DATABASE_URL=postgresql://...
 POSTGRES_USER=<your_postgres_user>
 POSTGRES_PASSWORD=<your_postgres_password>
 POSTGRES_DB=<your_postgres_db>
+
+# Admin dashboard authentication
+BETTER_AUTH_SECRET=<random secret, at least 32 characters>
+BETTER_AUTH_URL=http://localhost:3000
+DISCORD_CLIENT_ID=<Discord OAuth2 client ID>
+DISCORD_CLIENT_SECRET=<Discord OAuth2 client secret>
+DISCORD_GUILD_ID=<Discord server ID>
+DISCORD_ADMIN_ROLE_IDS=<comma-separated Discord role IDs>
+```
+
+Register this redirect URL in the Discord Developer Portal:
+
+```text
+<BETTER_AUTH_URL>/api/auth/callback/discord
 ```
 
 A `.env.example` has been attached for reference.
@@ -73,6 +87,8 @@ docker compose up --build
 
 - `GET /` — landing page
 - `GET /input/[token]` — input page
+- `GET /login` — admin login with Discord OAuth
+- `GET /admin` — protected admin dashboard shell
 
 ### API Endpoints
 
@@ -82,6 +98,7 @@ Public endpoints
 
 Internal endpoints
 
+- `GET|POST /api/auth/[...all]` — Better Auth endpoints (Discord OAuth and sessions)
 - `POST /api/v1/internal/auth/tokengen` — generate token for a user (internal)
 - `GET /api/v1/internal/boostday/viewall?year=<yyyy>&month=<1-12>` — fetch all users' dates for a month (internal)
 - `GET /api/v1/internal/boostday/viewuser?userId=<id>&year=<yyyy>&month=<1-12>` — fetch one user’s dates (internal)
@@ -92,6 +109,7 @@ Internal endpoints
   - `id`, `token`, `userId`, `expiresAt`
 - `availabilities` table
   - `id`, `userId`, `date`, `createdAt`
+- Better Auth tables: `user`, `session`, `account`, `verification`
 
 View `prisma/schema.prisma` for details.
 
