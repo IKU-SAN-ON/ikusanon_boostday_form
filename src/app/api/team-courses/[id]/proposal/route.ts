@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { teamCourseApiError } from "@/lib/teamCourseApi";
 import { requireMemberApi } from "@/lib/teamCourseMemberApi";
-import { getMemberProposalState } from "@/services/teamCourses";
+import { getMemberProposalResponse } from "@/lib/teamCourseMemberResponse";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -12,7 +12,7 @@ export async function GET(request: Request, context: RouteContext) {
   try {
     return NextResponse.json({
       success: true,
-      data: await getMemberProposalState(id, authorization.userId),
+      data: await getMemberProposalResponse(id, authorization.userId),
     });
   } catch (error) {
     return teamCourseApiError(error);

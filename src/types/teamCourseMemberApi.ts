@@ -32,6 +32,24 @@ export type AvailableTeamCourse = {
     | null;
 };
 
+export type MemberTopicProposal = {
+  id: string;
+  proposerDiscordId: string;
+  text: string;
+  updatedAt: string;
+};
+
+export type MemberSongProposalListItem = {
+  id: string;
+  proposerDiscordId: string;
+  slot: number;
+  chunirecId: string;
+  title: string;
+  artist: string;
+  difficulty: string;
+  updatedAt: string;
+};
+
 export type MemberProposalState = {
   course: {
     id: string;
@@ -44,4 +62,7 @@ export type MemberProposalState = {
   canEdit: boolean;
   topic: string | null;
   songs: MemberSongProposal[];
+  allTopics: MemberTopicProposal[];
+  allSongs: MemberSongProposalListItem[];
+  discordDisplayNames: Record<string, string>;
 };

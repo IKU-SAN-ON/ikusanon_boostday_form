@@ -77,9 +77,7 @@ export function SongSearchInput({
       </div>
       {error ? <p className="text-error text-sm">{error}</p> : null}
       {query.trim() && !searching && !error && visible.length === 0 ? (
-        <p className="text-sm opacity-60">
-          找不到符合的歌曲，或歌曲已在選票中。
-        </p>
+        <p className="text-sm opacity-60">找不到符合的歌曲，或歌曲已被選擇。</p>
       ) : null}
       {visible.length > 0 ? (
         <div className="max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow">
@@ -96,13 +94,6 @@ export function SongSearchInput({
             >
               <span className="font-semibold">{song.title}</span>
               <span className="text-sm opacity-70">{song.artist}</span>
-              <span className="mt-1 flex flex-wrap gap-1">
-                {song.difficulties.map((difficulty) => (
-                  <span key={difficulty} className="badge badge-ghost badge-xs">
-                    {DIFFICULTY_LABELS[difficulty] ?? difficulty}
-                  </span>
-                ))}
-              </span>
             </button>
           ))}
         </div>

@@ -92,7 +92,10 @@ function truncate(value: string, max = 1024): string {
 }
 
 type AnnouncementKind =
-  "START" | "TOPIC_RESULT" | "SONGS_SELECTED" | "FINISHED";
+  | "START"
+  | "TOPIC_RESULT"
+  | "SONGS_SELECTED"
+  | "FINISHED";
 
 export function buildAnnouncementEmbed(
   kind: AnnouncementKind,

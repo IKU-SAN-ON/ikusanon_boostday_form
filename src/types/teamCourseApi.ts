@@ -22,7 +22,7 @@ export type TeamCourseSummaryDto = Jsonified<
   }>
 >;
 
-export type TeamCourseDetailDto = Jsonified<
+type TeamCourseDetailData = Jsonified<
   Prisma.TeamCourseGetPayload<{
     include: {
       selectedTopic: true;
@@ -35,3 +35,7 @@ export type TeamCourseDetailDto = Jsonified<
     };
   }>
 >;
+
+export type TeamCourseDetailDto = TeamCourseDetailData & {
+  discordDisplayNames: Record<string, string>;
+};

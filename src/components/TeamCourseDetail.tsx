@@ -199,8 +199,10 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                 <tbody>
                   {course.topicProposals.map((proposal) => (
                     <tr key={proposal.id}>
-                      <td className="font-mono text-xs">
-                        {proposal.proposerDiscordId}
+                      <td title={proposal.proposerDiscordId}>
+                        {course.discordDisplayNames[
+                          proposal.proposerDiscordId
+                        ] ?? proposal.proposerDiscordId}
                       </td>
                       <td>{proposal.text}</td>
                       <td className="whitespace-nowrap text-xs">
@@ -234,7 +236,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                   <thead>
                     <tr>
                       <th>歌曲</th>
-                      <th>藝人</th>
+                      <th>曲師</th>
                       <th>票數</th>
                       <th>難度分佈</th>
                     </tr>
@@ -267,15 +269,17 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                       <th>提案者</th>
                       <th>順位</th>
                       <th>歌曲</th>
-                      <th>藝人</th>
+                      <th>曲師</th>
                       <th>難度</th>
                     </tr>
                   </thead>
                   <tbody>
                     {course.songProposals.map((proposal) => (
                       <tr key={proposal.id}>
-                        <td className="font-mono text-xs">
-                          {proposal.proposerDiscordId}
+                        <td title={proposal.proposerDiscordId}>
+                          {course.discordDisplayNames[
+                            proposal.proposerDiscordId
+                          ] ?? proposal.proposerDiscordId}
                         </td>
                         <td>{proposal.slot}</td>
                         <td>{proposal.title}</td>

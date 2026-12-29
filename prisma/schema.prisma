@@ -95,6 +95,16 @@ model DiscordRoleCache {
   @@map("discord_role_cache")
 }
 
+model DiscordUserDisplayCache {
+  discordUserId String   @id
+  displayName   String   @db.VarChar(100)
+  fetchedAt     DateTime @db.Timestamptz(3)
+  expiresAt     DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("discord_user_display_cache")
+}
+
 model tokenSession {
   id        String   @id @default(uuid())
   token     String   @unique

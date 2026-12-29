@@ -302,6 +302,15 @@ test("member proposal APIs return only the token owner's submission and catalog 
     },
     prisma,
   );
+  await services.submitTopicProposal(
+    {
+      courseId: course.id,
+      proposerDiscordId: "90000000000000002",
+      text: "Another topic",
+      now: at(1, 10),
+    },
+    prisma,
+  );
   const available = await services.listAvailableTeamCourses(
     member,
     { now: at(1, 11) },
@@ -323,10 +332,42 @@ test("member proposal APIs return only the token owner's submission and catalog 
   );
   assert.equal(state.canEdit, true);
   assert.equal(state.topic, "My topic");
+  assert.deepEqual(
+    state.allTopics.map((proposal) => proposal.text),
+    ["My topic", "Another topic"],
+  );
 
   const search = await services.searchCatalogSongs("member search");
   assert.equal(search[0].chunirecId, "member-search-song");
   assert.deepEqual(search[0].difficulties, ["BAS", "EXP"]);
+
+  await services.forceAdvanceTeamCourse(course.id, { now: at(1, 12) }, prisma);
+  await services.submitSongBallot(
+    {
+      courseId: course.id,
+      proposerDiscordId: member,
+      songs: [{ chunirecId: "member-search-song", difficulty: "BAS" }],
+      now: at(1, 13),
+    },
+    prisma,
+  );
+  await services.submitSongBallot(
+    {
+      courseId: course.id,
+      proposerDiscordId: "90000000000000002",
+      songs: [{ chunirecId: "member-search-song", difficulty: "EXP" }],
+      now: at(1, 13),
+    },
+    prisma,
+  );
+  const songState = await services.getMemberProposalState(
+    course.id,
+    member,
+    { now: at(1, 14) },
+    prisma,
+  );
+  assert.equal(songState.kind, "SONGS");
+  assert.equal(songState.allSongs.length, 2);
 
   const token = randomUUID();
   await prisma.tokenSession.create({
@@ -456,5 +497,56 @@ test("score fetch happens at draw time and all-zero scores use uniform fallback"
   assert.equal(
     (draw.result as { usedZeroFallback?: boolean }).usedZeroFallback,
     true,
+  );
+});
+
+test("Discord display names are cached for one day", {
+  skip: !runIntegration,
+}, async () => {
+  const { prisma } = await import("../src/lib/prisma");
+  const { DISCORD_DISPLAY_NAME_CACHE_TTL_MS, resolveDiscordDisplayNames } =
+    await import("../src/services/discord/displayNames");
+  await prisma.discordUserDisplayCache.deleteMany();
+  const now = new Date("2026-01-01T00:00:00.000Z");
+  await prisma.discordUserDisplayCache.create({
+    data: {
+      discordUserId: "user-1",
+      displayName: "Cached Name",
+      fetchedAt: now,
+      expiresAt: new Date(now.getTime() + 1000),
+    },
+  });
+  let fetchCalls = 0;
+  const cached = await resolveDiscordDisplayNames(["user-1"], {
+    now: new Date(now.getTime() + 500),
+    fetcher: async () => {
+      fetchCalls += 1;
+      return { "user-1": "Should Not Fetch" };
+    },
+  });
+  assert.deepEqual(cached, { "user-1": "Cached Name" });
+  assert.equal(fetchCalls, 0);
+
+  const refetchAt = new Date(now.getTime() + 2000);
+  const refreshed = await resolveDiscordDisplayNames(["user-1", "user-2"], {
+    now: refetchAt,
+    fetcher: async (ids) => {
+      fetchCalls += 1;
+      assert.deepEqual(ids, ["user-1", "user-2"]);
+      return { "user-1": "New Name", "user-2": "Second User" };
+    },
+  });
+  assert.deepEqual(refreshed, {
+    "user-1": "New Name",
+    "user-2": "Second User",
+  });
+  assert.equal(fetchCalls, 1);
+  const row = await prisma.discordUserDisplayCache.findUniqueOrThrow({
+    where: { discordUserId: "user-2" },
+  });
+  assert.equal(row.displayName, "Second User");
+  assert.equal(
+    row.expiresAt.getTime(),
+    refetchAt.getTime() + DISCORD_DISPLAY_NAME_CACHE_TTL_MS,
   );
 });

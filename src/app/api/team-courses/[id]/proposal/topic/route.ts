@@ -2,10 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readJson, teamCourseApiError } from "@/lib/teamCourseApi";
 import { requireMemberApi } from "@/lib/teamCourseMemberApi";
-import {
-  getMemberProposalState,
-  submitTopicProposal,
-} from "@/services/teamCourses";
+import { getMemberProposalResponse } from "@/lib/teamCourseMemberResponse";
+import { submitTopicProposal } from "@/services/teamCourses";
 
 const bodySchema = z.object({ text: z.string() }).strict();
 type RouteContext = { params: Promise<{ id: string }> };
@@ -29,7 +27,7 @@ export async function PUT(request: Request, context: RouteContext) {
     });
     return NextResponse.json({
       success: true,
-      data: await getMemberProposalState(id, authorization.userId),
+      data: await getMemberProposalResponse(id, authorization.userId),
     });
   } catch (error) {
     return teamCourseApiError(error);

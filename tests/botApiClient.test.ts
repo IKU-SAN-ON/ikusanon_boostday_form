@@ -137,3 +137,41 @@ test("bot API client sends limited embeds to Discord via the bot API", async () 
     else process.env.BOT_API_KEY = originalKey;
   }
 });
+
+test("bot API client resolves Discord display names", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.BOT_API_URL;
+  const originalKey = process.env.BOT_API_KEY;
+  process.env.BOT_API_URL = "http://bot-api:8001";
+  process.env.BOT_API_KEY = "shared-secret";
+  globalThis.fetch = async (input, init) => {
+    assert.equal(
+      String(input),
+      "http://bot-api:8001/internal/discord/display-names",
+    );
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      userIds: ["123456789012345678"],
+    });
+    return new Response(
+      JSON.stringify({
+        displayNames: { "123456789012345678": "Display Name" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+  try {
+    const { fetchDiscordDisplayNames } = await import(
+      "../src/services/discord/botApi"
+    );
+    assert.deepEqual(await fetchDiscordDisplayNames(["123456789012345678"]), {
+      "123456789012345678": "Display Name",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.BOT_API_URL;
+    else process.env.BOT_API_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.BOT_API_KEY;
+    else process.env.BOT_API_KEY = originalKey;
+  }
+});

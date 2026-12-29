@@ -222,7 +222,7 @@ export function SongBallotEditor({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline"
             disabled={pending || entries.length >= 3}
             onClick={() =>
               setEntries((current) => [...current, { song: null }])

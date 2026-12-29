@@ -21,6 +21,10 @@ const sendMessageResponseSchema = z.object({
   messageId: z.string().min(1),
 });
 
+const displayNamesResponseSchema = z.object({
+  displayNames: z.record(z.string(), z.string().min(1)),
+});
+
 export type DiscordEmbedPayload = {
   title?: string;
   description?: string;
@@ -114,4 +118,16 @@ export async function sendDiscordMessage(
     { method: "POST", timeoutMs: 20000, body: { channelId, embed } },
   );
   return payload.messageId;
+}
+
+/** Resolve Discord display names for author IDs that need fetching. */
+export async function fetchDiscordDisplayNames(
+  userIds: string[],
+): Promise<Record<string, string>> {
+  const payload = await botApiRequest(
+    "/internal/discord/display-names",
+    displayNamesResponseSchema,
+    { method: "POST", timeoutMs: 20000, body: { userIds } },
+  );
+  return payload.displayNames;
 }

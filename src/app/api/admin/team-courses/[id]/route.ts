@@ -5,6 +5,7 @@ import {
   requireAdminApi,
   teamCourseApiError,
 } from "@/lib/teamCourseApi";
+import { resolveDiscordDisplayNames } from "@/services/discord/displayNames";
 import {
   deleteTeamCourse,
   getTeamCourse,
@@ -29,9 +30,17 @@ export async function GET(_request: Request, context: RouteContext) {
   if (!authorization.ok) return authorization.response;
   const { id } = await context.params;
   try {
+    const course = await getTeamCourse(id);
+    const userIds = [
+      ...course.topicProposals.map((proposal) => proposal.proposerDiscordId),
+      ...course.songProposals.map((proposal) => proposal.proposerDiscordId),
+    ];
     return NextResponse.json({
       success: true,
-      data: await getTeamCourse(id),
+      data: {
+        ...course,
+        discordDisplayNames: await resolveDiscordDisplayNames(userIds),
+      },
     });
   } catch (error) {
     return teamCourseApiError(error);

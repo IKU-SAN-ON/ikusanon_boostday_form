@@ -139,14 +139,37 @@ export async function getMemberProposalState(
     course.blockedReason === null &&
     now < deadline;
 
-  const catalog = new Map(
-    (
-      await lookupCatalogSongs(
-        course.songProposals.map((song) => song.chunirecId),
-        db,
-      )
-    ).map((song) => [song.chunirecId, song]),
-  );
+  const [catalogSongs, allTopics, allSongs] = await Promise.all([
+    lookupCatalogSongs(
+      course.songProposals.map((song) => song.chunirecId),
+      db,
+    ),
+    db.teamTopicProposal.findMany({
+      where: { courseId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        proposerDiscordId: true,
+        text: true,
+        updatedAt: true,
+      },
+    }),
+    db.teamSongProposal.findMany({
+      where: { courseId },
+      orderBy: [{ proposerDiscordId: "asc" }, { slot: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        proposerDiscordId: true,
+        slot: true,
+        chunirecId: true,
+        title: true,
+        artist: true,
+        difficulty: true,
+        updatedAt: true,
+      },
+    }),
+  ]);
+  const catalog = new Map(catalogSongs.map((song) => [song.chunirecId, song]));
   return {
     course: {
       id: course.id,
@@ -164,5 +187,7 @@ export async function getMemberProposalState(
         song.difficulty,
       ],
     })),
+    allTopics,
+    allSongs,
   };
 }
