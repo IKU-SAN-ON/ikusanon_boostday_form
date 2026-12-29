@@ -316,3 +316,74 @@ export async function getTeamCourse(courseId: string, db: Db = prisma) {
   if (!course) throw new TeamCourseError("NOT_FOUND", "Team course not found.");
   return course;
 }
+
+async function lockCourseForProposalRemoval(
+  tx: Prisma.TransactionClient,
+  courseId: string,
+) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "team_courses" WHERE "id" = ${courseId} FOR UPDATE
+  `;
+  if (rows.length === 0) {
+    throw new TeamCourseError("NOT_FOUND", "Team course not found.");
+  }
+  return tx.teamCourse.findUniqueOrThrow({ where: { id: courseId } });
+}
+
+/** Administrator removal of one topic proposal. Draw snapshots are retained. */
+export async function deleteTopicProposal(
+  courseId: string,
+  proposalId: string,
+  db: Db = prisma,
+) {
+  return db.$transaction(async (tx) => {
+    const course = await lockCourseForProposalRemoval(tx, courseId);
+    if (course.phase !== "TOPIC_PROPOSALS") {
+      throw new TeamCourseError(
+        "COURSE_NOT_EDITABLE",
+        "主題提案已定案或不在可移除階段，無法移除。",
+      );
+    }
+    const proposal = await tx.teamTopicProposal.findFirst({
+      where: { id: proposalId, courseId },
+    });
+    if (!proposal) {
+      throw new TeamCourseError("NOT_FOUND", "Topic proposal not found.");
+    }
+    await tx.teamTopicProposal.delete({ where: { id: proposal.id } });
+    await tx.teamCourse.update({
+      where: { id: courseId },
+      data: { version: { increment: 1 } },
+    });
+    return proposal;
+  });
+}
+
+/** Administrator removal of one song entry from a member ballot. */
+export async function deleteSongProposal(
+  courseId: string,
+  proposalId: string,
+  db: Db = prisma,
+) {
+  return db.$transaction(async (tx) => {
+    const course = await lockCourseForProposalRemoval(tx, courseId);
+    if (course.phase !== "SONG_PROPOSALS") {
+      throw new TeamCourseError(
+        "COURSE_NOT_EDITABLE",
+        "課題曲提案已定案或不在可移除階段，無法移除。",
+      );
+    }
+    const proposal = await tx.teamSongProposal.findFirst({
+      where: { id: proposalId, courseId },
+    });
+    if (!proposal) {
+      throw new TeamCourseError("NOT_FOUND", "Song proposal not found.");
+    }
+    await tx.teamSongProposal.delete({ where: { id: proposal.id } });
+    await tx.teamCourse.update({
+      where: { id: courseId },
+      data: { version: { increment: 1 } },
+    });
+    return proposal;
+  });
+}

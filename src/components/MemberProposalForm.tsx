@@ -217,7 +217,7 @@ export function MemberProposalForm({
             <div className="flex items-center justify-between gap-3">
               <h2 className="card-title">所有課題曲提案</h2>
               <span className="badge badge-ghost">
-                {state.allSongs.length} 個歌曲項目
+                {state.allSongs.length}項
               </span>
             </div>
             {state.allSongs.length === 0 ? (

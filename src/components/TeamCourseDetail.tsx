@@ -28,6 +28,8 @@ const JOB_STATUS_LABELS: Record<string, string> = {
 export function TeamCourseDetail({ courseId }: { courseId: string }) {
   const [course, setCourse] = useState<TeamCourseDetailDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [proposalError, setProposalError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -92,6 +94,29 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
       b.supporters.size - a.supporters.size || a.title.localeCompare(b.title),
   );
 
+  async function removeProposal(
+    kind: "topics" | "songs",
+    proposalId: string,
+    label: string,
+  ) {
+    if (!window.confirm(`確定要移除「${label}」嗎？此操作無法復原。`)) return;
+    setProposalError(null);
+    setDeletingId(proposalId);
+    try {
+      await adminApi(
+        `/api/admin/team-courses/${encodeURIComponent(courseId)}/${kind}/${encodeURIComponent(proposalId)}`,
+        { method: "DELETE" },
+      );
+      await load();
+    } catch (caught) {
+      setProposalError(
+        caught instanceof Error ? caught.message : "移除提案失敗。",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -129,6 +154,12 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
             <strong>需要處理：</strong>
             {course.blockedReason}
           </span>
+        </div>
+      ) : null}
+
+      {proposalError ? (
+        <div className="alert alert-error" role="alert">
+          <span>{proposalError}</span>
         </div>
       ) : null}
 
@@ -194,6 +225,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                     <th>提案者</th>
                     <th>主題</th>
                     <th>最後更新</th>
+                    {course.phase === "TOPIC_PROPOSALS" ? <th>操作</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -208,6 +240,24 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                       <td className="whitespace-nowrap text-xs">
                         {formatDateTime(new Date(proposal.updatedAt))}
                       </td>
+                      {course.phase === "TOPIC_PROPOSALS" ? (
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-error btn-outline btn-xs"
+                            disabled={deletingId === proposal.id}
+                            onClick={() =>
+                              void removeProposal(
+                                "topics",
+                                proposal.id,
+                                proposal.text,
+                              )
+                            }
+                          >
+                            移除
+                          </button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -271,6 +321,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                       <th>歌曲</th>
                       <th>曲師</th>
                       <th>難度</th>
+                      {course.phase === "SONG_PROPOSALS" ? <th>操作</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -290,6 +341,24 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                           {DIFFICULTY_LABELS[proposal.difficulty] ??
                             proposal.difficulty}
                         </td>
+                        {course.phase === "SONG_PROPOSALS" ? (
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-error btn-outline btn-xs"
+                              disabled={deletingId === proposal.id}
+                              onClick={() =>
+                                void removeProposal(
+                                  "songs",
+                                  proposal.id,
+                                  `${proposal.title}（${proposal.artist}）`,
+                                )
+                              }
+                            >
+                              移除
+                            </button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>

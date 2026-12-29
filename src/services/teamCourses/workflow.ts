@@ -108,7 +108,7 @@ async function chooseTopic(
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   if (proposals.length === 0) {
-    return blockCourse(tx, course, "沒有主題提案，請延長主題截止時間。", now);
+    return blockCourse(tx, course, "沒有主題提案。請延長主題截止時間。", now);
   }
 
   type TopicGroup = { key: string; text: string; proposalIds: string[] };
@@ -212,7 +212,7 @@ async function chooseSongs(
     return blockCourse(
       tx,
       course,
-      `不重複的歌曲只有 ${groups.size} 首，至少需要 3 首；請延長歌曲截止時間。`,
+      `不重複的歌曲只有 ${groups.size} 首，至少需要 3 首。請延長歌曲截止時間。`,
       now,
     );
   }

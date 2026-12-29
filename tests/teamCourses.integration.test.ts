@@ -336,12 +336,35 @@ test("member proposal APIs return only the token owner's submission and catalog 
     state.allTopics.map((proposal) => proposal.text),
     ["My topic", "Another topic"],
   );
+  const otherTopic = state.allTopics.find(
+    (proposal) => proposal.proposerDiscordId === "90000000000000002",
+  );
+  assert.ok(otherTopic);
+  await services.deleteTopicProposal(course.id, otherTopic.id, prisma);
+  const topicsAfterDelete = await services.getMemberProposalState(
+    course.id,
+    member,
+    { now: at(1, 11) },
+    prisma,
+  );
+  assert.deepEqual(
+    topicsAfterDelete.allTopics.map((proposal) => proposal.text),
+    ["My topic"],
+  );
 
   const search = await services.searchCatalogSongs("member search");
   assert.equal(search[0].chunirecId, "member-search-song");
   assert.deepEqual(search[0].difficulties, ["BAS", "EXP"]);
 
   await services.forceAdvanceTeamCourse(course.id, { now: at(1, 12) }, prisma);
+  await assert.rejects(
+    services.deleteTopicProposal(
+      course.id,
+      topicsAfterDelete.allTopics[0].id,
+      prisma,
+    ),
+    /無法移除/,
+  );
   await services.submitSongBallot(
     {
       courseId: course.id,
@@ -368,6 +391,32 @@ test("member proposal APIs return only the token owner's submission and catalog 
   );
   assert.equal(songState.kind, "SONGS");
   assert.equal(songState.allSongs.length, 2);
+  const otherSong = songState.allSongs.find(
+    (proposal) => proposal.proposerDiscordId === "90000000000000002",
+  );
+  assert.ok(otherSong);
+  await services.deleteSongProposal(course.id, otherSong.id, prisma);
+  const songsAfterDelete = await services.getMemberProposalState(
+    course.id,
+    member,
+    { now: at(1, 14) },
+    prisma,
+  );
+  assert.equal(songsAfterDelete.allSongs.length, 1);
+  assert.equal(songsAfterDelete.allSongs[0].proposerDiscordId, member);
+
+  await prisma.teamCourse.update({
+    where: { id: course.id },
+    data: { phase: "ACTIVE" },
+  });
+  await assert.rejects(
+    services.deleteSongProposal(
+      course.id,
+      songsAfterDelete.allSongs[0].id,
+      prisma,
+    ),
+    /無法移除/,
+  );
 
   const token = randomUUID();
   await prisma.tokenSession.create({
