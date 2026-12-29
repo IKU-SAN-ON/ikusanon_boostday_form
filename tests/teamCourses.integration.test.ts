@@ -186,3 +186,80 @@ test("team course workflow persists proposals, draws, snapshots and announcement
     /Team course not found/,
   );
 });
+
+test("Discord roles are cached for one day before refetching", {
+  skip: !runIntegration,
+}, async () => {
+  const { prisma } = await import("../src/lib/prisma");
+  const { DISCORD_ROLE_CACHE_TTL_MS, getDiscordRolesForGuild } = await import(
+    "../src/lib/discordRoles"
+  );
+  await prisma.discordRoleCache.deleteMany();
+  const now = new Date("2026-01-01T00:00:00.000Z");
+  await prisma.discordRoleCache.create({
+    data: {
+      discordUserId: "user-1",
+      guildId: "guild-1",
+      roles: ["cached-role"],
+      fetchedAt: now,
+      expiresAt: new Date(now.getTime() + 1000),
+    },
+  });
+
+  let tokenRequests = 0;
+  const fromCache = await getDiscordRolesForGuild({
+    discordUserId: "user-1",
+    guildId: "guild-1",
+    now: new Date(now.getTime() + 500),
+    getAccessToken: async () => {
+      tokenRequests += 1;
+      return "unused";
+    },
+  });
+  assert.deepEqual(fromCache, {
+    ok: true,
+    roles: ["cached-role"],
+    source: "cache",
+  });
+  assert.equal(tokenRequests, 0);
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ roles: ["fresh-role"] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  try {
+    const refetchAt = new Date(now.getTime() + 2000);
+    const refreshed = await getDiscordRolesForGuild({
+      discordUserId: "user-1",
+      guildId: "guild-1",
+      now: refetchAt,
+      getAccessToken: async () => {
+        tokenRequests += 1;
+        return "discord-token";
+      },
+    });
+    assert.deepEqual(refreshed, {
+      ok: true,
+      roles: ["fresh-role"],
+      source: "discord",
+    });
+    assert.equal(tokenRequests, 1);
+    const cached = await prisma.discordRoleCache.findUniqueOrThrow({
+      where: {
+        discordUserId_guildId: {
+          discordUserId: "user-1",
+          guildId: "guild-1",
+        },
+      },
+    });
+    assert.deepEqual(cached.roles, ["fresh-role"]);
+    assert.equal(
+      cached.expiresAt.getTime(),
+      refetchAt.getTime() + DISCORD_ROLE_CACHE_TTL_MS,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
