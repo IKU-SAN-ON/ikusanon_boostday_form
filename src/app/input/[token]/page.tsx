@@ -1,8 +1,7 @@
 "use server";
 
-import { forbidden, unauthorized } from "next/navigation";
-
 import type { Metadata } from "next";
+import { forbidden, unauthorized } from "next/navigation";
 
 import { validateRequestSchema } from "@/lib/definitions";
 import { InvalidTokenError } from "@/lib/errors";
