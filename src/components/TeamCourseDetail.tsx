@@ -224,7 +224,6 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                   <tr>
                     <th>提案者</th>
                     <th>主題</th>
-                    <th>最後更新</th>
                     {course.phase === "TOPIC_PROPOSALS" ? <th>操作</th> : null}
                   </tr>
                 </thead>
@@ -237,9 +236,6 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                         ] ?? proposal.proposerDiscordId}
                       </td>
                       <td>{proposal.text}</td>
-                      <td className="whitespace-nowrap text-xs">
-                        {formatDateTime(new Date(proposal.updatedAt))}
-                      </td>
                       {course.phase === "TOPIC_PROPOSALS" ? (
                         <td className="whitespace-nowrap">
                           <button
