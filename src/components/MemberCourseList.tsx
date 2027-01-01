@@ -32,10 +32,9 @@ export function MemberCourseList({ token }: { token: string }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-5 sm:p-8">
       <header>
-        <p className="text-sm opacity-60">IKUSANON 團隊課題</p>
-        <h1 className="mt-1 text-3xl font-bold">提案列表</h1>
-        <p className="mt-2 opacity-70">
-          選擇目前開放的課題，提交或修改你的主題及課題曲提案。
+        <h1 className="divider text-3xl p-4 font-bold mb-16">課題列表</h1>
+        <p className="">
+          選擇一項課題以提交或修改你的主題及課題曲提案，以及查看其他人的提案。
         </p>
       </header>
 
@@ -53,7 +52,7 @@ export function MemberCourseList({ token }: { token: string }) {
         <div className="card card-border bg-base-100">
           <div className="card-body items-center py-12 text-center">
             <h2 className="card-title">目前沒有開放的提案</h2>
-            <p className="opacity-70">請在提案期間再回來查看。</p>
+            <p className="opacity-70">請在課題提案期間再回來查看。</p>
           </div>
         </div>
       ) : (
