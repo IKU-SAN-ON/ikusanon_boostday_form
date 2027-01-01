@@ -9,9 +9,11 @@ import getTokenSession from "@/services/auth/getTokenSession";
 import getUserDates from "@/services/userdata/boostdays/getUserDates";
 import InputPageClientSide from "./InputPageClientSide";
 
-export const metadata: Metadata = {
-  title: "幾三音 | 加成日提案",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "幾三音 | 加成日提案",
+  };
+}
 
 const InputPageServerWrapper = async ({
   params,
