@@ -6,10 +6,10 @@ import type { TeamCoursePhase } from "@/generated/prisma/client";
 import { adminApi } from "@/lib/adminApiClient";
 
 const NEXT_PHASE: Partial<Record<TeamCoursePhase, string>> = {
-  SCHEDULED: "主題提案",
-  TOPIC_PROPOSALS: "課題曲提案",
-  SONG_PROPOSALS: "課題進行",
-  ACTIVE: "完成課題",
+  SCHEDULED: "主題提案階段",
+  TOPIC_PROPOSALS: "課題曲提案階段",
+  SONG_PROPOSALS: "課題進行階段",
+  ACTIVE: "課題完成階段",
 };
 
 export function TeamCourseActionButtons({
@@ -29,11 +29,7 @@ export function TeamCourseActionButtons({
 
   async function forceAdvance() {
     if (!nextPhase) return;
-    if (
-      !window.confirm(
-        `確定要強制推進至「${nextPhase}」嗎？此操作會忽略目前時間限制。`,
-      )
-    ) {
+    if (!window.confirm(`確定要強制推進至「${nextPhase}」嗎？`)) {
       return;
     }
     setPending(true);
@@ -53,7 +49,12 @@ export function TeamCourseActionButtons({
   }
 
   async function cancelCourse() {
-    if (!window.confirm("確定要取消這個課題嗎？資料會保留。")) return;
+    if (
+      !window.confirm(
+        "確定要取消這個課題嗎？取消課題會直接結束本次課題，並且不會抽獎。但仍能在管理面板查看詳情。",
+      )
+    )
+      return;
     setPending(true);
     setError(null);
     try {
@@ -93,7 +94,7 @@ export function TeamCourseActionButtons({
   }
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-end gap-2 w-full">
       <div className="flex gap-2">
         {nextPhase ? (
           <button
@@ -108,11 +109,11 @@ export function TeamCourseActionButtons({
         {!terminal ? (
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-error btn-sm"
             disabled={pending}
             onClick={cancelCourse}
           >
-            取消課題
+            取消
           </button>
         ) : null}
         <button
@@ -121,7 +122,7 @@ export function TeamCourseActionButtons({
           disabled={pending}
           onClick={removeCourse}
         >
-          刪除課題
+          刪除
         </button>
       </div>
       {error ? (
