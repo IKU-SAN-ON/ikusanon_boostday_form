@@ -109,7 +109,7 @@ export function TeamCourseList() {
                     {formatDateTime(new Date(course.endsAt))}
                   </td>
                   <td className="whitespace-nowrap text-sm">
-                    主題 {course._count.topicProposals}／歌曲{" "}
+                    主題 {course._count.topicProposals}｜歌曲{" "}
                     {course._count.songProposals}
                   </td>
                   <td>
