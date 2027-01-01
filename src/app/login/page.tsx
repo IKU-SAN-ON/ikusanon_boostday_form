@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LoginButton } from "@/components/LoginButton";
 
 export const metadata: Metadata = {

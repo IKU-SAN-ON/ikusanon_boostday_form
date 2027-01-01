@@ -156,7 +156,6 @@ export function buildAnnouncementEmbed(
     const fields = songs.slice(0, 3).map((raw, index) => {
       const song = asRecord(raw);
       const position = Number(song.position ?? index + 1);
-      const artist = song.artist ? `\n${escapeMarkdown(song.artist)}` : "";
       return {
         name: `第${position}首`,
         value: truncate(

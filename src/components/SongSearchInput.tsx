@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { memberApi } from "@/lib/memberApiClient";
 import type { SongChoice } from "@/types/teamCourseMemberApi";
-import { DIFFICULTY_LABELS } from "@/utils/teamCourseFormat";
 
 export function SongSearchInput({
   token,
