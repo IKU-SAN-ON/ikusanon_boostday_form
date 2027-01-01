@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
   },
+  agentRules: false,
 };
 
 export default nextConfig;
