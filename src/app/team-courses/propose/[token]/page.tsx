@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MemberCourseList } from "@/components/MemberCourseList";
 
 export const metadata: Metadata = {
-  title: "團隊課題提案 | 幾三音",
+  title: "幾三音 | 課題一覧",
 };
 
 export default async function MemberCourseListPage({
