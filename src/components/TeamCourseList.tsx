@@ -69,10 +69,10 @@ export function TeamCourseList() {
               <tr>
                 <th>課題</th>
                 <th>階段</th>
-                <th>主題截止</th>
-                <th>課題曲截止</th>
-                <th>結束時間</th>
-                <th>提案數</th>
+                <th>主題截止時間</th>
+                <th>課題曲截止時間</th>
+                <th>課題結束時間</th>
+                <th>提案數量</th>
                 <th />
               </tr>
             </thead>
@@ -81,7 +81,7 @@ export function TeamCourseList() {
                 <tr key={course.id} className="hover">
                   <td>
                     <Link
-                      className="link link-hover font-bold"
+                      className="link link-hover whitespace-nowrap font-bold"
                       href={`/admin/courses/${course.id}`}
                     >
                       {course.name}
@@ -94,7 +94,7 @@ export function TeamCourseList() {
                   </td>
                   <td>
                     <span
-                      className={`badge badge-sm ${PHASE_BADGE_CLASSES[course.phase]}`}
+                      className={`badge badge-sm whitespace-nowrap ${PHASE_BADGE_CLASSES[course.phase]}`}
                     >
                       {PHASE_LABELS[course.phase]}
                     </span>
