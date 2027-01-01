@@ -14,9 +14,9 @@ import {
 
 const JOB_LABELS: Record<string, string> = {
   START: "開始公告",
-  TOPIC_RESULT: "主題抽選結果",
-  SONGS_SELECTED: "課題曲抽選結果",
-  FINISHED: "課題結束與得獎者",
+  TOPIC_RESULT: "主題抽選結果公告",
+  SONGS_SELECTED: "課題曲抽選結果公告",
+  FINISHED: "課題結束與得獎者公告",
 };
 
 const JOB_STATUS_LABELS: Record<string, string> = {
@@ -121,22 +121,22 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
     <div className="flex flex-col gap-5">
       <div>
         <Link className="link text-sm" href="/admin">
-          ← 返回課題列表
+          返回課題列表
         </Link>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-2 flex flex-wrap items-start gap-4">
           <div>
             <h1 className="text-2xl font-bold">{course.name}</h1>
             <span className={`badge mt-2 ${PHASE_BADGE_CLASSES[course.phase]}`}>
               {PHASE_LABELS[course.phase]}
             </span>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="ml-auto flex flex-col items-end gap-2">
             {!terminal ? (
               <Link
                 className="btn btn-outline btn-sm"
                 href={`/admin/courses/${course.id}/edit`}
               >
-                編輯課題
+                編輯
               </Link>
             ) : null}
             <TeamCourseActionButtons
@@ -241,7 +241,7 @@ export function TeamCourseDetail({ courseId }: { courseId: string }) {
                         {formatDateTime(new Date(proposal.updatedAt))}
                       </td>
                       {course.phase === "TOPIC_PROPOSALS" ? (
-                        <td>
+                        <td className="whitespace-nowrap">
                           <button
                             type="button"
                             className="btn btn-error btn-outline btn-xs"
