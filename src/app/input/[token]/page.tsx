@@ -2,11 +2,17 @@
 
 import { forbidden, unauthorized } from "next/navigation";
 
+import type { Metadata } from "next";
+
 import { validateRequestSchema } from "@/lib/definitions";
 import { InvalidTokenError } from "@/lib/errors";
 import getTokenSession from "@/services/auth/getTokenSession";
 import getUserDates from "@/services/userdata/boostdays/getUserDates";
 import InputPageClientSide from "./InputPageClientSide";
+
+export const metadata: Metadata = {
+  title: "幾三音 | 加成日提案",
+};
 
 const InputPageServerWrapper = async ({
   params,

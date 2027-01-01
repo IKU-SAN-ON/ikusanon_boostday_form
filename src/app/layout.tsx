@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "幾三音加成日收集系統",
-  description: "幾三音加成日收集系統。讓幾三音的加成日收集更方便、更簡單。",
+  title: "幾三音",
+  description: "幾三音團隊管理系統。讓管理加成日及團隊課題更方便。",
 };
 
 export default function RootLayout({
